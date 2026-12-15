@@ -1241,6 +1241,7 @@ function mapRequestBody(body) {
     citi: body.citi ? 1 : 0,
     dbs: body.dbs ? 1 : 0,
     sc: body.sc ? 1 : 0,
+    selected_banks: body.selected_banks ?? body.selectedBanks ?? null,
     less_percent: body.less_percent ?? body.lessPercent ?? 0,
     less_amount: body.less_amount ?? body.lessAmount ?? 0,
     other_less_percent: body.other_less_percent ?? body.otherLessPercent ?? 0,

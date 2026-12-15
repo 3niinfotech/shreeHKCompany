@@ -335,7 +335,7 @@ export function buildApprovalMemoPage(data, copyLabel = "(ORIGINAL COPY)") {
         logoUrl: resolveCompanyLogoUrl(data.company?.logoUrl || data.company?.logo),
         companyName: data.company?.name || "Venya",
         className: "logo",
-        imgStyle: "max-height:56px;max-width:140px;object-fit:contain;display:block;",
+        imgStyle: "width:180px;height:100%;object-fit:contain;display:block;flex-shrink:0;",
       })}
             <div>
               <div class="brand-name">${escapeHtml((data.company?.name || "VENYA").split(/\s+/)[0].toUpperCase())}</div>

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  Layout, Typography, Button, Modal, Form, Space, Input, Tag, Alert, Upload, Row, Col, Card, Drawer, Tabs, Dropdown,
+  Layout, Typography, Button, Modal, Form, Space, Input, Tag, Alert, Upload, Row, Col, Card, Drawer, Tabs, Dropdown, Radio,
 } from "antd";
 import { SkeletonCard } from "../../components/common/skeleton";
 import { toast } from "sonner";
@@ -124,12 +124,25 @@ const TenantCompanyList = () => {
         bank_code: "",
         branch_code: "",
         swift_code: "",
+        is_primary: prev.length === 0,
       },
     ]);
   };
 
   const handleRemoveBank = (index) => {
-    setBanks((prev) => prev.filter((_, i) => i !== index));
+    setBanks((prev) => {
+      const next = prev.filter((_, i) => i !== index);
+      if (next.length > 0 && !next.some((b) => b.is_primary)) {
+        next[0] = { ...next[0], is_primary: true };
+      }
+      return next;
+    });
+  };
+
+  const handleSetPrimaryBank = (index) => {
+    setBanks((prev) =>
+      prev.map((b, i) => ({ ...b, is_primary: i === index }))
+    );
   };
 
   const handleBankChange = (index, field, value) => {
@@ -614,18 +627,27 @@ const TenantCompanyList = () => {
                         <Space>
                           <Tag color="blue">{b.bank_label || `Bank #${idx + 1}`}</Tag>
                           <Text strong style={{ fontSize: 13 }}>{b.bank_name || "New Bank Account"}</Text>
+                          {b.is_primary && <Tag color="green">Primary</Tag>}
                         </Space>
                       }
                       extra={
-                        <Button
-                          type="text"
-                          danger
-                          icon={<DeleteOutlined />}
-                          onClick={() => handleRemoveBank(idx)}
-                          size="small"
-                        >
-                          Remove
-                        </Button>
+                        <Space size={8}>
+                          <Radio
+                            checked={Boolean(b.is_primary)}
+                            onChange={() => handleSetPrimaryBank(idx)}
+                          >
+                            Primary
+                          </Radio>
+                          <Button
+                            type="text"
+                            danger
+                            icon={<DeleteOutlined />}
+                            onClick={() => handleRemoveBank(idx)}
+                            size="small"
+                          >
+                            Remove
+                          </Button>
+                        </Space>
                       }
                     >
                       <Row gutter={[12, 10]}>
@@ -843,6 +865,7 @@ const TenantCompanyList = () => {
                                   {b.bank_label || `Bank ${idx + 1}`}
                                 </Tag>
                                 <strong style={{ fontSize: 13, color: "#1e293b" }}>{b.bank_name || b.bank_label}</strong>
+                                {b.is_primary && <Tag color="green" style={{ margin: 0 }}>Primary</Tag>}
                               </div>
                               <div className={styles.drawerDetailList} style={{ gap: 6, paddingTop: 6 }}>
                                 {b.ac_name && (

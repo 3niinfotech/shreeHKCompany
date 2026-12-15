@@ -363,7 +363,7 @@ function buildLogoCell(company = {}) {
   return `<td style="width:30%;color:#444444;">${buildCompanyLogoHtml({
     logoUrl: resolveCompanyLogoUrl(logo),
     companyName: name,
-    imgStyle: "max-height:70px;max-width:200px;object-fit:contain;display:block;margin:0 auto;",
+    imgStyle: "width:100%;height:100%;object-fit:contain;display:block;margin:0 auto;",
   })}</td>`;
 }
 
@@ -455,6 +455,7 @@ function buildTableHeader(variant) {
 function buildBankBlock(bankFlags, company = {}, selectedBanks = []) {
   if (Array.isArray(selectedBanks) && selectedBanks.length > 0) {
     return selectedBanks
+      .slice(0, 3)
       .map((b) => {
         const acName = b.ac_name || b.acName || company.acName || company.name || BOC_BANK.acName;
         const bankName = b.bank_name || b.bankName || b.bank_label || BOC_BANK.bankName;
@@ -1068,7 +1069,7 @@ export const VENYA_PRINT_STYLES = `
   .venya-invoice-page {
     width: 210mm;
     min-height: 296mm;
-    padding: 10mm 12mm;
+    padding: 5mm 6mm;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;

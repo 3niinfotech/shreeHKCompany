@@ -397,13 +397,16 @@ const OnMemoModal = ({ open, onClose, selectedRows = [], onSubmit, actionType = 
   }, [activeBranchCompany]);
 
   useEffect(() => {
-    if (activeCompanyBanks.length > 0) {
+    if (open && activeCompanyBanks.length > 0) {
       const current = form.getFieldValue("selected_bank_indices");
       if (current === undefined) {
-        form.setFieldsValue({ selected_bank_indices: [] });
+        const primaryIdx = activeCompanyBanks.findIndex((b) => Boolean(b.is_primary));
+        form.setFieldsValue({
+          selected_bank_indices: primaryIdx !== -1 ? [primaryIdx] : [],
+        });
       }
     }
-  }, [activeCompanyBanks, form]);
+  }, [open, activeCompanyBanks, form]);
   const { data: incrementData } = useFetchApi(
     "getIncrement",
     ENDPOINTS.common.increment,
@@ -506,12 +509,18 @@ const OnMemoModal = ({ open, onClose, selectedRows = [], onSubmit, actionType = 
       Number(selectedRows?.[0]?.company) ||
       Number(branchCompanyOptions?.[0]?.value) ||
       undefined;
+    const productCompObj = (branchCompanyOptions || []).find(
+      (c) => String(c.value) === String(productCompany)
+    );
+    const productCompBanks = Array.isArray(productCompObj?.banks) ? productCompObj.banks : [];
+    const defaultPrimaryIdx = productCompBanks.findIndex((b) => Boolean(b.is_primary));
+
     form.setFieldsValue({
       date: dayjs(),
       invoiceType: "Invoice From",
       vat_percent: "0",
       operating_company_id: productCompany,
-      selected_bank_indices: [0],
+      selected_bank_indices: defaultPrimaryIdx !== -1 ? [defaultPrimaryIdx] : [],
       boc: true,
       ...(inc
         ? {
