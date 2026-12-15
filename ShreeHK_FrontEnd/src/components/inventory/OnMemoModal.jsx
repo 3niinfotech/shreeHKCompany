@@ -1141,6 +1141,7 @@ const OnMemoModal = ({ open, onClose, selectedRows = [], onSubmit, actionType = 
         optionFilterProp="label"
         loading={isBranchCompanyLoading}
         allowClear={false}
+        popupMatchSelectWidth={false}
         virtual
       />
     </Form.Item>
