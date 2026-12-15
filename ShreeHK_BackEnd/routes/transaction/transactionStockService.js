@@ -2013,6 +2013,15 @@ async function outwardMemoToSale(post, userContext = {}) {
       paid_amount: paidAmount,
       final_amount: finalAmount,
       due_amount: dueAmount,
+      lab: post.lab || mdata.lab || "",
+      invoice_from: Number(post.invoice_from ?? mdata.invoice_from) || 0,
+      boc: post.boc != null ? (post.boc ? 1 : 0) : (Number(mdata.boc) || 0),
+      citi: post.citi != null ? (post.citi ? 1 : 0) : (Number(mdata.citi) || 0),
+      dbs: post.dbs != null ? (post.dbs ? 1 : 0) : (Number(mdata.dbs) || 0),
+      sc: post.sc != null ? (post.sc ? 1 : 0) : (Number(mdata.sc) || 0),
+      boc_sksm: Number(mdata.boc_sksm) || 0,
+      citi_sksm: Number(mdata.citi_sksm) || 0,
+      other_party: post.other_party != null ? String(post.other_party) : (mdata.other_party != null ? String(mdata.other_party) : ""),
     };
     // Only insert columns present on dai_outward (memo row = SELECT *)
     const knownCols = new Set(Object.keys(mdata || {}));
