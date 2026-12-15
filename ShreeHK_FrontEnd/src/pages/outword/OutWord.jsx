@@ -114,7 +114,7 @@ const OutWord = () => {
     const [printData, setPrintData] = useState(null);
     const [editForm] = Form.useForm();
 
-    const { options: branchCompanies } = useBranchCompanies();
+    const { options: branchCompanies, refetch: refetchBranchCompanies } = useBranchCompanies();
     const companyMap = useMemo(() => {
         const map = new Map();
         (branchCompanies || []).forEach((c) => {
@@ -197,7 +197,7 @@ const OutWord = () => {
         `${ENDPOINTS.outward.getById}/?id=${editId}`,
         null,
         'GET',
-        { enabled: !!editId }
+        { enabled: !!editId, staleTime: 0, placeholderData: undefined }
     );
 
     useEffect(() => {
@@ -235,8 +235,9 @@ const OutWord = () => {
                 (typeof rawComp === 'string' && isNaN(Number(rawComp)) ? rawComp : '') ||
                 editForm.getFieldValue('company') ||
                 '';
+            const hasExplicitSelectedBanks = details.selected_banks != null && details.selected_banks !== '';
             let parsedSelectedBanks = [];
-            if (details.selected_banks) {
+            if (hasExplicitSelectedBanks) {
                 try {
                     parsedSelectedBanks = typeof details.selected_banks === 'string'
                         ? JSON.parse(details.selected_banks)
@@ -256,8 +257,7 @@ const OutWord = () => {
                         return match ? idx : -1;
                     })
                     .filter((idx) => idx !== -1);
-            }
-            if (selectedIndices.length === 0 && editCompanyBanks.length > 0) {
+            } else if (!hasExplicitSelectedBanks && editCompanyBanks.length > 0) {
                 editCompanyBanks.forEach((b, idx) => {
                     const lbl = String(b.bank_label || b.bank_name || "").toLowerCase();
                     if (details.boc && lbl.includes("boc")) selectedIndices.push(idx);
@@ -265,7 +265,6 @@ const OutWord = () => {
                     if (details.dbs && lbl.includes("dbs")) selectedIndices.push(idx);
                     if (details.sc && (lbl.includes("sc") || lbl.includes("standard"))) selectedIndices.push(idx);
                 });
-                if (selectedIndices.length === 0) selectedIndices = [0];
             }
 
             const partyVal = details.party != null && details.party !== '' ? String(details.party) : (details.party_name || undefined);
@@ -649,6 +648,7 @@ const OutWord = () => {
     };
 
     const handleEditClick = (record) => {
+        refetchBranchCompanies?.();
         setEditingRecord(record);
         setEditId(record.id);
         setIsEditEnabled(false);
@@ -716,8 +716,6 @@ const OutWord = () => {
                 selectedBanks = selectedIndices
                     .map((idx) => editCompanyBanks[idx])
                     .filter(Boolean);
-            } else if (editCompanyBanks.length > 0) {
-                selectedBanks = [editCompanyBanks[0]];
             }
 
             let bocVal = values.boc ? 1 : 0;
@@ -775,8 +773,11 @@ const OutWord = () => {
                     setFetchedProducts([]);
                     queryClient.invalidateQueries({ queryKey: ['RowProducts'] });
                     queryClient.invalidateQueries({ queryKey: ['EditDetails'] });
+                    queryClient.removeQueries({ queryKey: ['EditDetails'] });
                     queryClient.invalidateQueries({ queryKey: ['GetProductData'] });
                     queryClient.invalidateQueries({ queryKey: ['myInventorySummary'] });
+                    queryClient.invalidateQueries({ queryKey: ['OutwardList'] });
+                    refetch?.();
                 }
             });
         } catch (error) {

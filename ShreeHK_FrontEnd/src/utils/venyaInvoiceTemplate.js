@@ -478,9 +478,6 @@ function buildBankBlock(bankFlags, company = {}, selectedBanks = []) {
   }
 
   const flags = { ...bankFlags };
-  if (!flags.boc && !flags.citi && !flags.dbs && !flags.sc && !flags.boc_sksm && !flags.citi_sksm) {
-    flags.boc = true;
-  }
 
   if (!flags.boc) return "";
 

@@ -262,6 +262,7 @@ const TenantCompanyList = () => {
         setClearLogo(false);
         queryClient.invalidateQueries({ queryKey: ["branchCompanies"] });
         queryClient.invalidateQueries({ queryKey: ["tenantCompanies"] });
+        queryClient.invalidateQueries({ queryKey: ["GetCompany"] });
         refetch();
       },
     });
@@ -275,6 +276,7 @@ const TenantCompanyList = () => {
   const handleCompanyDeleted = (result) => {
     queryClient.invalidateQueries({ queryKey: ["tenantCompanies"] });
     queryClient.invalidateQueries({ queryKey: ["branchCompanies"] });
+    queryClient.invalidateQueries({ queryKey: ["GetCompany"] });
     queryClient.invalidateQueries({ queryKey: ["portalCompanyYears"] });
     refetch();
   };

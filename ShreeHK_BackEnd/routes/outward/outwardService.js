@@ -255,6 +255,7 @@ function filterRowToExistingColumns(row, columnNames) {
 }
 
 async function insertOutwardRow(q, post, productsCsv) {
+  await ensureSelectedBanksColumn(q);
   const full = buildMemoOutwardRow(post, productsCsv);
   const tableColumns = await getOutwardTableColumns(q);
   const safe = filterRowToExistingColumns(full, tableColumns);
@@ -1832,6 +1833,7 @@ async function updateOutward(rawPost) {
       };
 
       // Optional Venya columns — only if present on this DB
+      await ensureSelectedBanksColumn(q);
       const outwardCols = await getOutwardTableColumns(q);
       if (outwardCols.includes("selected_banks")) {
         headerUpdate.selected_banks = post.selected_banks

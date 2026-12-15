@@ -140,12 +140,10 @@ function _buildTableRows(rows, minRows = 5) {
 }
 
 function buildPaymentDetail(company = {}, selectedBanks = []) {
-  let b = null;
-  if (Array.isArray(selectedBanks) && selectedBanks.length > 0) {
-    b = selectedBanks[0];
-  } else if (Array.isArray(company?.banks) && company.banks.length > 0) {
-    b = company.banks[0];
+  if (!Array.isArray(selectedBanks) || selectedBanks.length === 0) {
+    return "";
   }
+  const b = selectedBanks[0];
 
   const acName = b?.ac_name || b?.acName || company?.acName || company?.name || BOC_BANK.acName;
   const bankName = b?.bank_name || b?.bankName || b?.bank_label || company?.bankName || BOC_BANK.bankName;

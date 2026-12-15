@@ -378,6 +378,7 @@ const OnMemoModal = ({ open, onClose, selectedRows = [], onSubmit, actionType = 
   const {
     options: branchCompanyOptions,
     isLoading: isBranchCompanyLoading,
+    refetch: refetchBranchCompanies,
   } = useBranchCompanies();
 
   const activeBranchCompany = useMemo(() => {
@@ -398,8 +399,8 @@ const OnMemoModal = ({ open, onClose, selectedRows = [], onSubmit, actionType = 
   useEffect(() => {
     if (activeCompanyBanks.length > 0) {
       const current = form.getFieldValue("selected_bank_indices");
-      if (!Array.isArray(current) || current.length === 0 || !current.every((i) => i < activeCompanyBanks.length)) {
-        form.setFieldsValue({ selected_bank_indices: [0] });
+      if (current === undefined) {
+        form.setFieldsValue({ selected_bank_indices: [] });
       }
     }
   }, [activeCompanyBanks, form]);
@@ -461,10 +462,13 @@ const OnMemoModal = ({ open, onClose, selectedRows = [], onSubmit, actionType = 
   );
 
   useEffect(() => {
-    if (open && isSaleLike) {
-      refetchBalanceBooks?.();
+    if (open) {
+      refetchBranchCompanies?.();
+      if (isSaleLike) {
+        refetchBalanceBooks?.();
+      }
     }
-  }, [open, isSaleLike, refetchBalanceBooks]);
+  }, [open, isSaleLike, refetchBalanceBooks, refetchBranchCompanies]);
 
   const bookOptions = useMemo(() => {
     const list = balanceData?.Data || balanceData?.data || [];
@@ -684,8 +688,6 @@ const OnMemoModal = ({ open, onClose, selectedRows = [], onSubmit, actionType = 
         selectedBanks = selectedIndices
           .map((idx) => activeCompanyBanks[idx])
           .filter(Boolean);
-      } else if (activeCompanyBanks.length > 0) {
-        selectedBanks = [activeCompanyBanks[0]];
       }
 
       let bocVal = Boolean(values.boc);

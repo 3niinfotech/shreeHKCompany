@@ -138,7 +138,7 @@ const TransactionStockTemplate = ({
   const [searchParams] = useSearchParams();
   const companyName = useAuthStore((s) => s.companyName);
   const companyLogo = useAuthStore((s) => s.companyLogo);
-  const { options: branchCompanies } = useBranchCompanies();
+  const { options: branchCompanies, refetch: refetchBranchCompanies } = useBranchCompanies();
   const companyMetaMap = useMemo(() => {
     const map = new Map();
     (branchCompanies || []).forEach((c) => {
@@ -349,11 +349,15 @@ const TransactionStockTemplate = ({
   const editDetailUrl = editId ? `${editGetBase}/?id=${editId}` : null;
 
   const { data: editDetailData, isLoading: isEditLoading } = useFetchApi(
-    ['StockEditDetails', editGetBase, editId],
+    'StockEditDetails',
     editDetailUrl,
     null,
     'GET',
-    { enabled: !!editId && !!actions.showEdit && !!editDetailUrl }
+    {
+      enabled: !!editId && !!actions.showEdit && !!editDetailUrl,
+      staleTime: 0,
+      placeholderData: undefined,
+    }
   );
 
   const applyEditDetails = useCallback((details, productsArg) => {
@@ -415,8 +419,9 @@ const TransactionStockTemplate = ({
       companyName ||
       '';
 
+    const hasExplicitSelectedBanks = details.selected_banks != null && details.selected_banks !== '';
     let parsedSelectedBanks = [];
-    if (details.selected_banks) {
+    if (hasExplicitSelectedBanks) {
       try {
         parsedSelectedBanks = typeof details.selected_banks === 'string'
           ? JSON.parse(details.selected_banks)
@@ -424,9 +429,18 @@ const TransactionStockTemplate = ({
       } catch { }
     }
 
+    const targetCompanyBanks = editCompanyBanks.length > 0
+      ? editCompanyBanks
+      : ((branchCompanies || []).find(
+          (c) =>
+            String(c.value) === String(details.company) ||
+            c.name === details.company ||
+            c.code === details.company
+        )?.banks || []);
+
     let selectedIndices = [];
     if (Array.isArray(parsedSelectedBanks) && parsedSelectedBanks.length > 0) {
-      selectedIndices = editCompanyBanks
+      selectedIndices = targetCompanyBanks
         .map((b, idx) => {
           const match = parsedSelectedBanks.some(
             (pb) =>
@@ -436,16 +450,14 @@ const TransactionStockTemplate = ({
           return match ? idx : -1;
         })
         .filter((idx) => idx !== -1);
-    }
-    if (selectedIndices.length === 0 && editCompanyBanks.length > 0) {
-      editCompanyBanks.forEach((b, idx) => {
+    } else if (!hasExplicitSelectedBanks && targetCompanyBanks.length > 0) {
+      targetCompanyBanks.forEach((b, idx) => {
         const lbl = String(b.bank_label || b.bank_name || "").toLowerCase();
         if (details.boc && lbl.includes("boc")) selectedIndices.push(idx);
         if (details.citi && lbl.includes("citi")) selectedIndices.push(idx);
         if (details.dbs && lbl.includes("dbs")) selectedIndices.push(idx);
         if (details.sc && (lbl.includes("sc") || lbl.includes("standard"))) selectedIndices.push(idx);
       });
-      if (selectedIndices.length === 0) selectedIndices = [0];
     }
 
     editForm.setFieldsValue({
@@ -486,7 +498,7 @@ const TransactionStockTemplate = ({
       ? details.products
       : normalizedProducts.map((p) => p.id).filter(Boolean).join(',');
     setOriginalSproducts(csvIds || '');
-  }, [editForm, editingRecord, companyMap, companyName, editCompanyBanks]);
+  }, [editForm, editingRecord, companyMap, companyName, editCompanyBanks, branchCompanies]);
 
   useEffect(() => {
     if (!editDetailData || editDetailData.status === false) return;
@@ -946,6 +958,7 @@ const TransactionStockTemplate = ({
   };
 
   const handleEditClick = (record) => {
+    refetchBranchCompanies?.();
     setEditingRecord(record);
     setEditId(record.id);
     setIsEditEnabled(false);
@@ -1318,8 +1331,6 @@ const TransactionStockTemplate = ({
         selectedBanks = selectedIndices
           .map((idx) => editCompanyBanks[idx])
           .filter(Boolean);
-      } else if (editCompanyBanks.length > 0) {
-        selectedBanks = [editCompanyBanks[0]];
       }
 
       let bocVal = values.boc ? 1 : 0;
@@ -1364,7 +1375,10 @@ const TransactionStockTemplate = ({
           queryClient.invalidateQueries({ queryKey: ['GetProductData'] });
           queryClient.invalidateQueries({ queryKey: ['myInventorySummary'] });
           queryClient.invalidateQueries({ queryKey: ['OutwardList'] });
+          queryClient.invalidateQueries({ queryKey: [queryKey] });
           queryClient.invalidateQueries({ queryKey: ['StockEditDetails'] });
+          queryClient.removeQueries({ queryKey: ['StockEditDetails'] });
+          refetch?.();
           closeEditModal();
         },
       });

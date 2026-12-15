@@ -604,6 +604,7 @@ function normalizeOutwardRow(row, products) {
     sc: row.sc,
     boc_sksm: row.boc_sksm,
     citi_sksm: row.citi_sksm,
+    selected_banks: row.selected_banks ?? null,
     products: mapProducts(products),
   };
 }
