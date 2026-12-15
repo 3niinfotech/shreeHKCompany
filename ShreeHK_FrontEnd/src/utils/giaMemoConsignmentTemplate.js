@@ -140,12 +140,10 @@ function _buildTableRows(rows, minRows = 5) {
 }
 
 function buildPaymentDetail(company = {}, selectedBanks = []) {
-  let b = null;
-  if (Array.isArray(selectedBanks) && selectedBanks.length > 0) {
-    b = selectedBanks[0];
-  } else if (Array.isArray(company?.banks) && company.banks.length > 0) {
-    b = company.banks[0];
+  if (!Array.isArray(selectedBanks) || selectedBanks.length === 0) {
+    return "";
   }
+  const b = selectedBanks[0];
 
   const acName = b?.ac_name || b?.acName || company?.acName || company?.name || BOC_BANK.acName;
   const bankName = b?.bank_name || b?.bankName || b?.bank_label || company?.bankName || BOC_BANK.bankName;
@@ -285,7 +283,7 @@ export function buildGiaMemoConsignmentPage(data, copyLabel = "(ORIGINAL COPY)")
               logoUrl: resolveCompanyLogoUrl(data.company?.logoUrl || data.company?.logo),
               companyName: data.company?.name || "Venya",
               className: "logo",
-              imgStyle: "max-height:56px;max-width:140px;object-fit:contain;display:block;",
+              imgStyle: "width:180px;height:100%;object-fit:contain;display:block;flex-shrink:0;",
             })}
             <div>
               <div class="brand-name">${escapeHtml((data.company?.name || "VENYA").split(/\s+/)[0].toUpperCase())}</div>

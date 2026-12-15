@@ -8,6 +8,7 @@ const {
   databaseExists,
   buildUserContext,
 } = require("../../tenantHelper.js");
+const { hydrateCompaniesWithBanks } = require("../../utils/companyBankHelper.js");
 
 const requireSuperAdmin = (req, res, next) => {
   if (!isSuperAdminRoll(req.user?.roll)) {
@@ -276,6 +277,8 @@ portalRouter.get("/portal/branch-companies", authenticateToken, async (req, res)
       if (canUseSession && branchId) return true;
       return allowedIds.includes(id);
     });
+
+    await hydrateCompaniesWithBanks(data);
 
     res.json({
       status: true,

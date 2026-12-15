@@ -378,6 +378,7 @@ const OnMemoModal = ({ open, onClose, selectedRows = [], onSubmit, actionType = 
   const {
     options: branchCompanyOptions,
     isLoading: isBranchCompanyLoading,
+    refetch: refetchBranchCompanies,
   } = useBranchCompanies();
 
   const activeBranchCompany = useMemo(() => {
@@ -396,13 +397,16 @@ const OnMemoModal = ({ open, onClose, selectedRows = [], onSubmit, actionType = 
   }, [activeBranchCompany]);
 
   useEffect(() => {
-    if (activeCompanyBanks.length > 0) {
+    if (open && activeCompanyBanks.length > 0) {
       const current = form.getFieldValue("selected_bank_indices");
-      if (!Array.isArray(current) || current.length === 0 || !current.every((i) => i < activeCompanyBanks.length)) {
-        form.setFieldsValue({ selected_bank_indices: [0] });
+      if (current === undefined) {
+        const primaryIdx = activeCompanyBanks.findIndex((b) => Boolean(b.is_primary));
+        form.setFieldsValue({
+          selected_bank_indices: primaryIdx !== -1 ? [primaryIdx] : [],
+        });
       }
     }
-  }, [activeCompanyBanks, form]);
+  }, [open, activeCompanyBanks, form]);
   const { data: incrementData } = useFetchApi(
     "getIncrement",
     ENDPOINTS.common.increment,
@@ -461,10 +465,13 @@ const OnMemoModal = ({ open, onClose, selectedRows = [], onSubmit, actionType = 
   );
 
   useEffect(() => {
-    if (open && isSaleLike) {
-      refetchBalanceBooks?.();
+    if (open) {
+      refetchBranchCompanies?.();
+      if (isSaleLike) {
+        refetchBalanceBooks?.();
+      }
     }
-  }, [open, isSaleLike, refetchBalanceBooks]);
+  }, [open, isSaleLike, refetchBalanceBooks, refetchBranchCompanies]);
 
   const bookOptions = useMemo(() => {
     const list = balanceData?.Data || balanceData?.data || [];
@@ -502,12 +509,18 @@ const OnMemoModal = ({ open, onClose, selectedRows = [], onSubmit, actionType = 
       Number(selectedRows?.[0]?.company) ||
       Number(branchCompanyOptions?.[0]?.value) ||
       undefined;
+    const productCompObj = (branchCompanyOptions || []).find(
+      (c) => String(c.value) === String(productCompany)
+    );
+    const productCompBanks = Array.isArray(productCompObj?.banks) ? productCompObj.banks : [];
+    const defaultPrimaryIdx = productCompBanks.findIndex((b) => Boolean(b.is_primary));
+
     form.setFieldsValue({
       date: dayjs(),
       invoiceType: "Invoice From",
       vat_percent: "0",
       operating_company_id: productCompany,
-      selected_bank_indices: [0],
+      selected_bank_indices: defaultPrimaryIdx !== -1 ? [defaultPrimaryIdx] : [],
       boc: true,
       ...(inc
         ? {
@@ -684,8 +697,6 @@ const OnMemoModal = ({ open, onClose, selectedRows = [], onSubmit, actionType = 
         selectedBanks = selectedIndices
           .map((idx) => activeCompanyBanks[idx])
           .filter(Boolean);
-      } else if (activeCompanyBanks.length > 0) {
-        selectedBanks = [activeCompanyBanks[0]];
       }
 
       let bocVal = Boolean(values.boc);

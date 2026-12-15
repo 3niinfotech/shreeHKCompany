@@ -4,6 +4,7 @@ const helper = require("../../helper.js");
 const { authenticateToken } = require("../../authMiddleware.js");
 const { buildUserContext } = require("../../tenantHelper.js");
 const { logAuditInTx } = require("../../services/auditIntegration.js");
+const { hydrateCompaniesWithBanks } = require("../../utils/companyBankHelper.js");
 const companyRouter = express.Router();
 
 companyRouter.use(express.json());
@@ -225,10 +226,20 @@ companyRouter.get("/company/getOption", authenticateToken, (req, res) => {
         `SELECT id, name, shortcutName, address, city, state, pincode, country, number, email, website, logo, rapnet_id, branch_id, bank_details
          FROM company ORDER BY id ASC`,
         (compErr, compRows) => {
-          res.json({
-            Data: data,
-            operatingCompanies: compErr ? [] : (compRows || []),
-          });
+          const companies = compErr ? [] : (compRows || []);
+          hydrateCompaniesWithBanks(companies)
+            .then((hydrated) => {
+              res.json({
+                Data: data,
+                operatingCompanies: hydrated,
+              });
+            })
+            .catch(() => {
+              res.json({
+                Data: data,
+                operatingCompanies: companies,
+              });
+            });
         }
       );
     } else {

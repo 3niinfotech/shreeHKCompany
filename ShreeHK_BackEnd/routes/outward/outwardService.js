@@ -255,6 +255,7 @@ function filterRowToExistingColumns(row, columnNames) {
 }
 
 async function insertOutwardRow(q, post, productsCsv) {
+  await ensureSelectedBanksColumn(q);
   const full = buildMemoOutwardRow(post, productsCsv);
   const tableColumns = await getOutwardTableColumns(q);
   const safe = filterRowToExistingColumns(full, tableColumns);
@@ -1240,6 +1241,7 @@ function mapRequestBody(body) {
     citi: body.citi ? 1 : 0,
     dbs: body.dbs ? 1 : 0,
     sc: body.sc ? 1 : 0,
+    selected_banks: body.selected_banks ?? body.selectedBanks ?? null,
     less_percent: body.less_percent ?? body.lessPercent ?? 0,
     less_amount: body.less_amount ?? body.lessAmount ?? 0,
     other_less_percent: body.other_less_percent ?? body.otherLessPercent ?? 0,
@@ -1832,6 +1834,7 @@ async function updateOutward(rawPost) {
       };
 
       // Optional Venya columns — only if present on this DB
+      await ensureSelectedBanksColumn(q);
       const outwardCols = await getOutwardTableColumns(q);
       if (outwardCols.includes("selected_banks")) {
         headerUpdate.selected_banks = post.selected_banks

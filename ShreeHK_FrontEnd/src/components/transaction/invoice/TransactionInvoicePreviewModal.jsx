@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
 import { Modal, Button } from "antd";
 import { PrinterOutlined } from "@ant-design/icons";
 import TransactionInvoice from "./TransactionInvoice";
@@ -21,12 +21,18 @@ const TransactionInvoicePreviewModal = ({
   company = {},
   selectedProductIds = null,
 }) => {
-  const { data: partyOptionsRes } = useFetchApi(
+  const { data: partyOptionsRes, refetch: refetchCompanyOptions } = useFetchApi(
     "GetCompany",
     ENDPOINTS.company.options,
     COMPANY_OPTIONS_PARAMS,
     "GET"
   );
+
+  useEffect(() => {
+    if (open) {
+      refetchCompanyOptions?.();
+    }
+  }, [open, refetchCompanyOptions]);
 
   const { data: partiesRes } = useFetchApi(
     "allMasterParties",

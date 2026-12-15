@@ -8,6 +8,7 @@ const helper = require("../../helper.js");
 const { authenticateToken, isSuperAdmin } = require("../../authMiddleware.js");
 const { clearPermissionCache } = require("../../permissionHelper.js");
 const { metaQuery, parseCompanyJson, buildUserContext, getBranchCompanyIds } = require("../../tenantHelper.js");
+const { hydrateCompaniesWithBanks, syncCompanyBanks } = require("../../utils/companyBankHelper.js");
 const {
   isRateLimited,
   recordFailedAttempt,
@@ -155,6 +156,7 @@ tenantCompanyRouter.get("/admin/tenant-company/options", authenticateToken, isSu
        WHERE (c.deleted = 0 OR c.deleted IS NULL)
        ORDER BY c.name ASC`
     );
+    await hydrateCompaniesWithBanks(rows);
     res.json({ status: true, Data: rows });
   } catch (err) {
     res.status(500).json({ status: false, message: err.message });
@@ -202,6 +204,7 @@ tenantCompanyRouter.get("/admin/tenant-company", authenticateToken, isSuperAdmin
     if (where.length) sql += ` WHERE ${where.join(" AND ")}`;
     sql += " ORDER BY c.id ASC";
     const rows = await metaQuery(sql, params);
+    await hydrateCompaniesWithBanks(rows);
     res.json({ status: true, TotalItems: rows.length, Data: rows });
   } catch (err) {
     res.status(500).json({ status: false, message: err.message });
@@ -226,6 +229,7 @@ tenantCompanyRouter.get("/admin/tenant-company/:id", authenticateToken, isSuperA
     if (!rows.length) {
       return res.status(404).json({ status: false, message: "Company not found" });
     }
+    await hydrateCompaniesWithBanks(rows);
     res.json({ status: true, Data: rows[0] });
   } catch (err) {
     res.status(500).json({ status: false, message: err.message });
@@ -271,13 +275,8 @@ tenantCompanyRouter.post(
 
       const post = {};
       COMPANY_COLUMNS.forEach((col) => {
-        if (body[col] !== undefined && col !== "logo") post[col] = body[col];
+        if (body[col] !== undefined && col !== "logo" && col !== "bank_details") post[col] = body[col];
       });
-      if (body.bank_details !== undefined) {
-        post.bank_details = typeof body.bank_details === "object"
-          ? JSON.stringify(body.bank_details)
-          : String(body.bank_details || "");
-      }
       if (post.branch_id !== undefined && post.branch_id !== null && post.branch_id !== "") {
         post.branch_id = Number(post.branch_id) || null;
       } else if (body.branch_id === "" || body.branch_id === null) {
@@ -303,9 +302,16 @@ tenantCompanyRouter.post(
         post.id = id;
         const data = helper.updateString(post);
         const sql = `UPDATE company SET ${data} WHERE id = ?`;
-        meta.query(sql, [id], (err) => {
+        meta.query(sql, [id], async (err) => {
           if (err) return res.status(500).json({ status: false, message: err.message });
-          res.json({ status: true, message: "Successfully Saved !!!", id, logo: post.logo || null, color_code: post.color_code || null });
+          try {
+            if (body.bank_details !== undefined) {
+              await syncCompanyBanks(id, body.bank_details);
+            }
+            res.json({ status: true, message: "Successfully Saved !!!", id, logo: post.logo || null, color_code: post.color_code || null });
+          } catch (bankErr) {
+            res.status(500).json({ status: false, message: bankErr.message });
+          }
         });
         return;
       }
@@ -325,6 +331,9 @@ tenantCompanyRouter.post(
             });
           }
           try {
+            if (body.bank_details !== undefined) {
+              await syncCompanyBanks(newId, body.bank_details);
+            }
             await ensureCurrentFiscalYear();
           } catch (fyErr) {
             console.error("ensureCurrentFiscalYear after company create:", fyErr?.message || fyErr);

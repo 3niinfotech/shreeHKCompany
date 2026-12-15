@@ -137,16 +137,6 @@ export function mapTransactionToInvoice(record, options = {}) {
     vatPercent: record?.vat_percent ?? 7,
     invoiceFrom: toNumber(record?.invoice_from),
     selectedBanks: (() => {
-      let b = record?.selected_banks || record?.selectedBanks;
-      if (typeof b === "string" && b.trim()) {
-        try {
-          b = JSON.parse(b);
-        } catch {
-          b = [];
-        }
-      }
-      if (Array.isArray(b) && b.length > 0) return b;
-
       let compBanks = company?.bank_details || company?.banks;
       if (typeof compBanks === "string" && compBanks.trim()) {
         try {
@@ -155,7 +145,44 @@ export function mapTransactionToInvoice(record, options = {}) {
           compBanks = [];
         }
       }
-      if (Array.isArray(compBanks) && compBanks.length > 0) {
+      if (!Array.isArray(compBanks)) compBanks = [];
+
+      const hasExplicitSelectedBanks =
+        record?.selected_banks != null && record?.selected_banks !== "" ||
+        record?.selectedBanks != null && record?.selectedBanks !== "";
+      let b = record?.selected_banks ?? record?.selectedBanks;
+      if (typeof b === "string" && b.trim()) {
+        try {
+          b = JSON.parse(b);
+        } catch {
+          b = [];
+        }
+      }
+      if (Array.isArray(b)) {
+        if (b.length === 0 && hasExplicitSelectedBanks) return [];
+        if (b.length > 0) {
+          if (compBanks.length > 0) {
+            return b.map((sb) => {
+              const sbLabel = String(sb?.bank_label || "").trim().toLowerCase();
+              const sbAcc = String(sb?.account_no || "").trim().toLowerCase();
+              const sbName = String(sb?.bank_name || "").trim().toLowerCase();
+              const fresh = compBanks.find((cb) => {
+                const cbLabel = String(cb?.bank_label || "").trim().toLowerCase();
+                const cbAcc = String(cb?.account_no || "").trim().toLowerCase();
+                const cbName = String(cb?.bank_name || "").trim().toLowerCase();
+                if (sbLabel && cbLabel && sbLabel === cbLabel) return true;
+                if (sbAcc && cbAcc && sbAcc === cbAcc) return true;
+                if (sbName && cbName && sbName === cbName) return true;
+                return false;
+              });
+              return fresh || sb;
+            });
+          }
+          return b;
+        }
+      }
+
+      if (compBanks.length > 0) {
         const matched = compBanks.filter((cb) => {
           const lbl = String(cb.bank_label || cb.bank_name || "").toLowerCase();
           if (record?.boc && lbl.includes("boc")) return true;
@@ -165,7 +192,6 @@ export function mapTransactionToInvoice(record, options = {}) {
           return false;
         });
         if (matched.length) return matched;
-        return [compBanks[0]];
       }
       return [];
     })(),
