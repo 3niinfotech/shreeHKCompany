@@ -183,8 +183,8 @@ function resolveHistoryUserName(h, userMap = {}) {
       ? String(h.updated_by).trim()
       : "";
   const raw =
-    existing ||
-    (h.user_name && String(h.user_name).trim()) ||
+    (existing ? (userMap[existing] || userMap[existing.toLowerCase()] || existing) : "") ||
+    (h.user_name && (userMap[String(h.user_name).trim()] || userMap[String(h.user_name).trim().toLowerCase()] || String(h.user_name).trim())) ||
     fromMap ||
     (!isBlankHistoryUser(h.user) ? `User #${h.user}` : "");
   return String(raw || "").trim() || "—";
@@ -913,6 +913,11 @@ async function getUserMap() {
       const name = full || r.user_name || String(r.user_id);
       map[r.user_id] = name;
       map[String(r.user_id)] = name;
+      if (r.user_name) {
+        const uname = String(r.user_name).trim();
+        map[uname] = name;
+        map[uname.toLowerCase()] = name;
+      }
     });
   };
   try {
@@ -2310,10 +2315,11 @@ async function getStoneDetail(sku, companyId, userId) {
       h.updated_at = bestLog.created_at;
       h.date = bestLog.created_at;
       h.date_display = formatStoneDateTime(bestLog.created_at);
-      h.updated_by =
-        (bestLog.user_name && String(bestLog.user_name).trim()) ||
-        h.updated_by ||
-        "—";
+      const rawLogUser = bestLog.user_name && String(bestLog.user_name).trim();
+      const mappedLogUser = rawLogUser
+        ? (userMap[rawLogUser] || userMap[rawLogUser.toLowerCase()] || rawLogUser)
+        : "";
+      h.updated_by = mappedLogUser || h.updated_by || "—";
     }
   });
 
