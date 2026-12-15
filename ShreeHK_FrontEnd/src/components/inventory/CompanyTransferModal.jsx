@@ -355,6 +355,7 @@ const CompanyTransferModal = ({
                 loading={isCompaniesLoading}
                 options={targetCompanyOptions}
                 size="middle"
+                popupMatchSelectWidth={false}
               />
             </Form.Item>
           </Col>

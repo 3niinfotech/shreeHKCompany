@@ -584,6 +584,7 @@ const InwardTransactionForm = ({
       options: branchCompanyOptions,
       placeholder: 'Select Company (e.g. ShreeHK / KG)',
       allowClear: false,
+      popupMatchSelectWidth: false,
     };
 
     const partyField = {

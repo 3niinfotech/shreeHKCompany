@@ -392,6 +392,7 @@ const OutwardEntryForm = ({ outwardType = 'memo' }) => {
       options: branchCompanyOptions,
       placeholder: 'Select Company (e.g. ShreeHK / KG)',
       allowClear: false,
+      popupMatchSelectWidth: false,
     };
     const partyField = {
       name: 'party',

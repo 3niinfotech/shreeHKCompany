@@ -752,6 +752,7 @@ const MemoConvertModal = ({
                         value={header.operating_company_id}
                         onChange={(v) => setHeader((h) => ({ ...h, operating_company_id: v }))}
                         placeholder="Select Company"
+                        popupMatchSelectWidth={false}
                       />
                     </div>
                     <div className={`${styles.memoConvertField} ${styles.memoConvertFieldMd}`}>
@@ -861,6 +862,7 @@ const MemoConvertModal = ({
                       value={header.operating_company_id}
                       onChange={(v) => setHeader((h) => ({ ...h, operating_company_id: v }))}
                       placeholder="Select Company"
+                      popupMatchSelectWidth={false}
                     />
                   </div>
                   <div className={styles.memoConvertField}>

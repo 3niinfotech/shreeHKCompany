@@ -72,6 +72,7 @@ const DynamicForm = ({ fields, forceFullWidth, layout = 'grid' }) => {
                         virtual
                         maxTagCount={field.mode === 'multiple' ? 'responsive' : undefined}
                         optionFilterProp="label"
+                        popupMatchSelectWidth={field.popupMatchSelectWidth}
                         style={inputStyle}
                         disabled={field.disabled}
                     />

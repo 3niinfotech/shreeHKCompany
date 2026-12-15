@@ -357,6 +357,7 @@ const InwardEntryForm = ({
       options: branchCompanyOptions,
       placeholder: 'Select Company (e.g. ShreeHK / KG)',
       allowClear: false,
+      popupMatchSelectWidth: false,
     },
   ];
 
@@ -491,7 +492,7 @@ const InwardEntryForm = ({
     { title: 'LOC', width: 90, render: (_, r) => renderInput(r, 'loc', 'LOC') },
     {
       title: 'Lab',
-      width: 70,
+      width: 110,
       render: (_, r) => (
         <Select
           value={r.lab || 'GIA'}
@@ -528,16 +529,6 @@ const InwardEntryForm = ({
                 ...(r.changedByLab?.reportNo ? { backgroundColor: '#f0fdf4', borderColor: '#86efac' } : {}),
               }}
             />
-            <Button
-              size="small"
-              type="primary"
-              ghost
-              icon={<Sparkles size={13} />}
-              loading={isFetching}
-              onClick={() => handleFetchLabForRow(r)}
-              title="Fetch from Lab registry (or press Enter)"
-              style={{ padding: '0 6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-            />
             {r.isMock && (
               <Tag color="orange" style={{ margin: 0, fontSize: 9, lineHeight: '16px', padding: '0 4px' }} title="Mock Provider Data">
                 MOCK
@@ -548,7 +539,7 @@ const InwardEntryForm = ({
       },
     },
     { title: 'Shape', width: 110, render: (_, r) => renderInput(r, 'shape', 'Shape') },
-    { title: 'Clarity', width: 80, render: (_, r) => renderInput(r, 'clarity', 'Clarity') },
+    { title: 'Clarity', width: 110, render: (_, r) => renderInput(r, 'clarity', 'Clarity') },
     { title: 'Intensity', width: 90, render: (_, r) => r.intensity || '-' },
     { title: 'Overtone', width: 90, render: (_, r) => r.overtone || '-' },
     { title: 'Color', width: 80, render: (_, r) => renderInput(r, 'mainColor', 'Color') },

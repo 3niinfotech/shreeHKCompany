@@ -2270,6 +2270,7 @@ const DiamondInventoryTable = () => {
                       setSelectedRowKeys([]);
                     }}
                     className="inventory-company-filter"
+                    popupMatchSelectWidth={false}
                     styles={{
                       root: {
                         width: 220,

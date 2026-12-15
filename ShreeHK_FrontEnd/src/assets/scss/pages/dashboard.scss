@@ -163,11 +163,11 @@
   // Section headings
   // =========================================================================
   .section-heading {
-    margin: 0;
+    margin: -10px 0;
     padding: 0 2px;
 
     &--compact {
-      margin-top: 4px;
+      margin: -10px 0;
     }
 
     &__label {
@@ -597,6 +597,14 @@
       overflow-y: auto !important;
       display: flex;
       flex-direction: column;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+
+      &::-webkit-scrollbar {
+        display: none;
+        width: 0;
+        height: 0;
+      }
 
       .inventory-table {
         min-height: 100%;

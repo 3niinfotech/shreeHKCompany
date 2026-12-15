@@ -39,7 +39,7 @@ export default function useBranchCompanies() {
     const rows = data?.Data || [];
     return rows.map((c) => ({
       value: Number(c.id),
-      label: c.shortcutName ? `${c.name} (${c.shortcutName})` : c.name,
+      label: c.shortcutName ? `(${c.shortcutName}) ${c.name}` : c.name,
       name: c.name || "",
       code: c.shortcutName || "",
       address: c.address || "",
