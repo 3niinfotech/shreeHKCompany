@@ -5,11 +5,12 @@
 .purchase-invoice-root .sheet,
 .venya-invoice-page {
   width: 210mm;
-  min-height: 297mm;
+  min-height: 296mm;
   max-width: 100%;
   margin: 0 auto;
-  padding: 8mm 0mm 6mm 0mm;
+  padding: 10mm 12mm;
   box-sizing: border-box;
+  background: #fff;
 }
 
 @media print {
@@ -50,10 +51,19 @@
   .venya-invoice-page {
     width: 210mm !important;
     max-width: none !important;
-    min-height: 297mm;
+    min-height: 296mm !important;
+    padding: 10mm 12mm !important;
     margin: 0 auto !important;
     box-shadow: none !important;
     border: none !important;
+  }
+
+  .approval-memo-root .sheet,
+  .gia-memo-invoice-root .sheet,
+  .purchase-invoice-root .sheet,
+  .venya-invoice-page:not(.venya-packing-list-page) {
+    page-break-inside: avoid;
+    break-inside: avoid;
   }
 
   .approval-memo-root .am-page-break,

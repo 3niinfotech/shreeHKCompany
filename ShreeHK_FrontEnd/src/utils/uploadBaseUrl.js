@@ -1,11 +1,13 @@
+import { api } from "../api/client/axiosInstance";
+
 /**
  * Base URL for static uploads (profile images, etc.)
  */
 export const getUploadBaseUrl = () => {
-  const envUrl = import.meta.env.VITE_NODE_API_URL;
-  if (envUrl) return envUrl.replace(/\/$/, "");
+  const baseUrl = api?.defaults?.baseURL || import.meta.env.VITE_NODE_API_URL || "";
+  if (baseUrl) return baseUrl.replace(/\/$/, "");
   if (import.meta.env.DEV) return "";
-  return "http://localhost:3500";
+  return "https://crmapi.shreehk.com";
 };
 
 export const resolveUploadUrl = (path) => {

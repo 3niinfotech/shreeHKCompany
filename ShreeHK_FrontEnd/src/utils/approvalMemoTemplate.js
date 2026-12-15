@@ -86,18 +86,20 @@ export const APPROVAL_MEMO_STYLES = `
   .approval-memo-root *{box-sizing:border-box;}
   .approval-memo-root .sheet{
     width:210mm;
-    min-height:297mm;
+    min-height:296mm;
     max-width:100%;
     margin:0 auto;
     background:var(--paper);
     box-shadow:0 6px 24px rgba(0,0,0,.12);
     border:1px solid var(--line);
+    display:flex;
+    flex-direction:column;
   }
   .approval-memo-root .header{
     display:flex;
     justify-content:space-between;
     align-items:flex-start;
-    padding:28px 15px 18px;
+    padding:16px 15px 12px;
     border-bottom:2px solid var(--line);
   }
   .approval-memo-root .brand{display:flex;align-items:center;gap:14px;}
@@ -116,7 +118,7 @@ export const APPROVAL_MEMO_STYLES = `
   .approval-memo-root .memo-title span{font-size:11px;color:#888;letter-spacing:1px;}
   .approval-memo-root .company-block{
     display:flex;justify-content:space-between;
-    padding:20px 15px;
+    padding:12px 15px;
     font-size:12.5px;
     border-bottom:1px solid var(--line);
     gap:24px;
@@ -139,7 +141,7 @@ export const APPROVAL_MEMO_STYLES = `
   }
   .approval-memo-root .meta-strip .field label{display:block;color:#888;font-size:12.5px;letter-spacing:1px;text-transform:uppercase;margin-bottom:3px;}
   .approval-memo-root .meta-strip .field .val{font-weight:600;color:var(--pink);font-size:12.5px;}
-  .approval-memo-root .table-wrap{padding:15px 15px 0;}
+  .approval-memo-root .table-wrap{padding:12px 15px 0;flex:1 0 auto;}
   .approval-memo-root table{width:100%;border-collapse:collapse;}
   .approval-memo-root thead th {
     background: var(--blue-light);
@@ -187,8 +189,9 @@ export const APPROVAL_MEMO_STYLES = `
   .approval-memo-root .signatures{
     display:flex;
     justify-content:space-between;
-    padding: 10px 15px 36px;
+    padding: 10px 15px 16px;
     gap:12px;
+    margin-top:auto;
   }
   .approval-memo-root .sig{width:30%;text-align:center;}
   .approval-memo-root .sig .line{border-bottom:1px solid #999;height:44px;}
@@ -197,7 +200,7 @@ export const APPROVAL_MEMO_STYLES = `
   .approval-memo-root .am-page-break{page-break-after:always;}
   .approval-memo-root .am-page-break:last-child{page-break-after:auto;}
   @media print{
-    .approval-memo-root .sheet{box-shadow:none;border:none;width:210mm;min-height:297mm;}
+    .approval-memo-root .sheet{box-shadow:none;border:none;width:210mm;min-height:296mm;}
   }
 `;
 

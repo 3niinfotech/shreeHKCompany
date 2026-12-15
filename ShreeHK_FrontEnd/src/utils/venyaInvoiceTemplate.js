@@ -251,6 +251,7 @@ function buildPurchasePage(data) {
   </tr>`;
 
   return `<div class="venya-invoice-page" style="font-size:12pt;page-break-after:always;">
+    <div class="venya-invoice-body">
     <table cellspacing="0" style="width:100%;text-align:center;font-size:12px;">
       <tr>
         ${buildLogoCell(data.company || {})}
@@ -296,7 +297,8 @@ function buildPurchasePage(data) {
       ${rowsHtml}
       ${totalRowHtml}
     </table>
-    <br><br><br>
+    </div>
+    <div class="venya-invoice-footer-block">
     <table cellspacing="0" style="width:100%;text-align:left;font-size:14px;">
       <tr>
         <td style="width:30%;text-align:left;"></td>
@@ -308,6 +310,7 @@ function buildPurchasePage(data) {
         </td>
       </tr>
     </table>
+    </div>
   </div>`;
 }
 
@@ -517,35 +520,34 @@ function buildMemoFooter(data) {
   const approvalNo = escapeHtml(data.invoiceNo || data.approvalNo || "");
 
   return `
-    <table cellspacing="0" style="width:100%;text-align:left;font-size:14px;border-top:1px dashed #000;padding-top:10px; margin:20px 0px">
+    <table cellspacing="0" style="width:100%;text-align:left;font-size:14px;border-top:1px dashed #000;padding-top:8px; margin:10px 0px">
       <tr>
         <td style="width:50%;text-align:left;">
-          <p style="font-size:15px;margin:0 0 2px;padding:10px 0px;color:${VENYA_PINK}">Approval No. &nbsp;&nbsp;&nbsp;<b style="color:${VENYA_BLUE};">${approvalNo}</b></p>
+          <p style="font-size:15px;margin:0 0 2px;padding:6px 0px;color:${VENYA_PINK}">Approval No. &nbsp;&nbsp;&nbsp;<b style="color:${VENYA_BLUE};">${approvalNo}</b></p>
         </td>
         <td style="width:50%;">
-          <p style="text-align:right;font-size:14px;margin:0 0 2px;padding:10px 0px;color:${VENYA_PINK}">Receive the above goods as per condition overleaf.</p>
+          <p style="text-align:right;font-size:14px;margin:0 0 2px;padding:6px 0px;color:${VENYA_PINK}">Receive the above goods as per condition overleaf.</p>
         </td>
       </tr>
     </table>
-    <br><br>
-    <table cellspacing="0" style="width:100%;text-align:left;font-size:14px;">
+    <table cellspacing="0" style="width:100%;text-align:left;font-size:14px;margin-top:12px;">
       <tr>
         <td style="width:30%;text-align:left;">
-          <p style="margin:0 0 2px;padding-bottom:40px;color:${VENYA_PINK}"><b>Issued By :</b></p>
+          <p style="margin:0 0 2px;padding-bottom:32px;color:${VENYA_PINK}"><b>Issued By :</b></p>
           <hr style="width:100%;height:1px;">
-          <p style="margin:0 0 2px;padding-bottom:10px;font-size:12px">For <b>${escapeHtml(companyName)}</b></p>
+          <p style="margin:0 0 2px;padding-bottom:8px;font-size:12px">For <b>${escapeHtml(companyName)}</b></p>
         </td>
         <td style="width:5%;"></td>
         <td style="width:30%;text-align:left;">
-          <p style="margin:0 0 2px;padding-bottom:40px;color:${VENYA_PINK}"><b>Delivery  By :</b></p>
+          <p style="margin:0 0 2px;padding-bottom:32px;color:${VENYA_PINK}"><b>Delivery  By :</b></p>
           <hr style="width:100%;height:1px;">
-          <p style="margin:0 0 2px;padding-bottom:10px;font-size:12px">For <b>${escapeHtml(companyName)}</b></p>
+          <p style="margin:0 0 2px;padding-bottom:8px;font-size:12px">For <b>${escapeHtml(companyName)}</b></p>
         </td>
         <td style="width:5%;"></td>
         <td style="width:30%;text-align:left;">
-          <p style="margin:0 0 2px;padding-bottom:40px;color:${VENYA_PINK}"><b>Accepted  By :</b></p>
+          <p style="margin:0 0 2px;padding-bottom:32px;color:${VENYA_PINK}"><b>Accepted  By :</b></p>
           <hr style="width:100%;height:1px;">
-          <p style="margin:0 0 2px;padding-bottom:10px;">Signature &amp; Chop</p>
+          <p style="margin:0 0 2px;padding-bottom:8px;">Signature &amp; Chop</p>
         </td>
       </tr>
     </table>
@@ -562,7 +564,7 @@ function buildMemoFooter(data) {
         </td>
       </tr>
     </table>
-    <p style="text-align:center;font-size:12px;margin:20px 0px;">We hereby entrust you the overleaf goods for negotiation of Sale / Manufacturing / inspection on approval basis with the following condition.</p>
+    <p style="text-align:center;font-size:12px;margin:10px 0px;">We hereby entrust you the overleaf goods for negotiation of Sale / Manufacturing / inspection on approval basis with the following condition.</p>
     <p style="font-size:10px;line-height:1.3;margin:0;text-align:justify;">The goods described and value as below are delivered to you for examination and inspection only and remain our property subject to our order and shall be returned to us on demand. Such merchandise until returned to us and actually received, are at your risk from all hazards. No right or power is given to you to sell, pledge, hypothecate or otherwise dispose of this merchandise regardless of prior transaction. A sale of this merchandise can only be effected and title will pass only, if as and when we the said owner shall agree to such sale and a bill of sale rendered thereof. These goods may only be sold with the companies permission and have to be returned immediately at our first request. furthermore, the undersigned declares to have his/her own insurance Policy which covers the total value of the goods appearing on this page.</p>`;
 }
 
@@ -723,8 +725,8 @@ function buildInvoicePage(data, copyLabel, { isSummary = false } = {}) {
       </tr>
     </table>`;
 
-    const paymentSection = variant === "memo"
-      ? buildMemoFooter(data)
+    const paymentTermsSection = variant === "memo"
+      ? ""
       : `<table cellspacing="0" style="width:100%;text-align:left;font-size:13px;margin-top:10px;">
       <tr>
         <td style="width:50%;text-align:left;">
@@ -741,9 +743,12 @@ function buildInvoicePage(data, copyLabel, { isSummary = false } = {}) {
           <table style="width:100%;"><tr><td style="width:100%;text-align:right;padding-top:10px;">Part Payment Allowed </td></tr></table>
         </td>
       </tr>
-    </table>
-    <p style="padding:0;margin:0;color:#ccc">----------------------------------------------------------------------------------------------------------------------------------------------------</p>
-    <table cellspacing="0" style="width:100%;text-align:left;font-size:9px;margin-top:10px;">
+    </table>`;
+
+    const footerSection = variant === "memo"
+      ? buildMemoFooter(data)
+      : `<hr class="venya-dashed-divider" />
+    <table cellspacing="0" style="width:100%;text-align:left;font-size:9px;margin-top:6px;">
       <tr><td colspan="3"><p style="margin:0 0 2px;padding-bottom:5px;color:${VENYA_PINK}"><b>Payment Detail:</b></p></td></tr>
       <tr>${buildBankBlock(data.bankFlags || {}, data.company, data.selectedBanks)}</tr>
     </table>
@@ -765,6 +770,7 @@ function buildInvoicePage(data, copyLabel, { isSummary = false } = {}) {
     ${buildInvoiceFooter(data)}`;
 
     return `<div class="venya-invoice-page" style="font-size:12pt;page-break-after:always;">
+      <div class="venya-invoice-body">
       <table cellspacing="0" style="width:100%;text-align:center;font-size:12px;">
         <tr>
           ${buildLogoCell(data.company || {})}
@@ -784,11 +790,15 @@ function buildInvoicePage(data, copyLabel, { isSummary = false } = {}) {
         </tr>
       </table>
       ${buildTableHeader(variant)}
-      <table cellspacing="0" border="1" cellpadding="5" style="width:100%;table-layout:fixed;border-collapse:collapse;text-align:center;font-size:10pt;">
+      <table cellspacing="0" border="1" cellpadding="5" class="venya-items-table" style="width:100%;table-layout:fixed;border-collapse:collapse;text-align:center;font-size:10pt;">
         ${rowsHtml}
       </table>
       ${totalsSection}
-      ${paymentSection}
+      ${paymentTermsSection}
+      </div>
+      <div class="venya-invoice-footer-block">
+      ${footerSection}
+      </div>
     </div>`;
   }
 
@@ -884,9 +894,8 @@ function buildInvoicePage(data, copyLabel, { isSummary = false } = {}) {
         }
       }
 
-      const paymentSection = isLastPage
-        ? (variant === "invoice"
-          ? `<table cellspacing="0" style="width:100%;text-align:left;font-size:13px;margin-top:10px;">
+      const paymentTermsSection = isLastPage && variant === "invoice"
+        ? `<table cellspacing="0" style="width:100%;text-align:left;font-size:13px;margin-top:10px;">
             <tr>
               <td style="width:50%;text-align:left;">
                 ${data.shippingName ? `<table style="width:100%;"><tr><td style="width:30%;">Shipping </td><td style="width:60%;border-bottom:1px dotted #000;text-align:center;">${escapeHtml(data.shippingName)}</td><td style="width:10%;"></td></tr></table>` : ""}
@@ -902,9 +911,13 @@ function buildInvoicePage(data, copyLabel, { isSummary = false } = {}) {
                 <table style="width:100%;"><tr><td style="width:100%;text-align:right;padding-top:10px;">Part Payment Allowed </td></tr></table>
               </td>
             </tr>
-          </table>
-          <p style="padding:0;margin:0;color:#ccc">-----------------------------------------------------------------------------------------------------------------------------------------------</p>
-          <table cellspacing="0" style="width:100%;text-align:left;font-size:9px;margin-top:10px;">
+          </table>`
+        : "";
+
+      const footerSection = isLastPage
+        ? (variant === "invoice"
+          ? `<hr class="venya-dashed-divider" />
+          <table cellspacing="0" style="width:100%;text-align:left;font-size:9px;margin-top:6px;">
             <tr><td colspan="3"><p style="margin:0 0 2px;padding-bottom:5px;color:${VENYA_PINK}"><b>Payment Detail:</b></p></td></tr>
             <tr>${buildBankBlock(data.bankFlags || {}, data.company, data.selectedBanks)}</tr>
           </table>
@@ -935,6 +948,7 @@ function buildInvoicePage(data, copyLabel, { isSummary = false } = {}) {
           : `<br><span style="font-size:10px;width:100%;margin-top:5px;">${currentCopyLabel}</span>`;
 
       return `<div class="venya-invoice-page" style="font-size:12pt;page-break-after:always;">
+        <div class="venya-invoice-body">
         <table cellspacing="0" style="width:100%;text-align:center;font-size:12px;">
           <tr>
             ${buildLogoCell(data.company || {})}
@@ -954,12 +968,15 @@ function buildInvoicePage(data, copyLabel, { isSummary = false } = {}) {
           </tr>
         </table>
         ${buildTableHeader(variant)}
-        <table cellspacing="0" border="1" cellpadding="5" style="width:100%;border-collapse:collapse;text-align:center;font-size:10pt;">
+        <table cellspacing="0" border="1" cellpadding="5" class="venya-items-table" style="width:100%;table-layout:fixed;border-collapse:collapse;text-align:center;font-size:10pt;">
           ${rowsHtml}
         </table>
         ${totalsSection}
-        ${variant === "memo" ? "<br>" : ""}
-        ${paymentSection}
+        ${paymentTermsSection}
+        </div>
+        <div class="venya-invoice-footer-block">
+        ${footerSection}
+        </div>
       </div>`;
     })
     .join("");
@@ -994,7 +1011,7 @@ function buildPackingListPage(data) {
     </tr>`;
   });
 
-  return `<div class="venya-invoice-page" style="font-size:12pt;page-break-after:always;">
+  return `<div class="venya-invoice-page venya-packing-list-page" style="font-size:12pt;page-break-after:always;">
     <table cellspacing="0" style="width:100%;text-align:center;font-size:12px;">
       <tr>
         ${buildLogoCell(data.company || {})}
@@ -1052,8 +1069,30 @@ export const VENYA_PRINT_STYLES = `
     user-select: text;
   }
   .venya-invoice-page {
-    padding: 8mm 0mm 6mm 0mm;
+    width: 210mm;
+    min-height: 296mm;
+    padding: 10mm 12mm;
     box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+  }
+  .venya-invoice-body {
+    flex: 1 0 auto;
+  }
+  .venya-invoice-footer-block {
+    margin-top: auto;
+    padding-top: 8px;
+  }
+  .venya-dashed-divider {
+    border: 0;
+    border-top: 1px dashed #ccc;
+    margin: 8px 0;
+    width: 100%;
+  }
+  .venya-items-table td {
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
   }
   .venya-invoice-page:last-child { page-break-after: auto; }
   ${APPROVAL_MEMO_STYLES}
