@@ -377,6 +377,7 @@ const OnMemoModal = ({ open, onClose, selectedRows = [], onSubmit, actionType = 
   );
   const {
     options: branchCompanyOptions,
+    defaultCompanyId,
     isLoading: isBranchCompanyLoading,
     refetch: refetchBranchCompanies,
   } = useBranchCompanies();
@@ -507,6 +508,7 @@ const OnMemoModal = ({ open, onClose, selectedRows = [], onSubmit, actionType = 
     // Default Company = stone's stock company (branch siblings share inventory list)
     const productCompany =
       Number(selectedRows?.[0]?.company) ||
+      Number(defaultCompanyId) ||
       Number(branchCompanyOptions?.[0]?.value) ||
       undefined;
     const productCompObj = (branchCompanyOptions || []).find(

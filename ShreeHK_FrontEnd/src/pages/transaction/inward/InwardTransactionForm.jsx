@@ -420,6 +420,7 @@ const InwardTransactionForm = ({
   const { data: companyData, isLoading: isCompanyLoading } = useFetchApi('GetCompany', ENDPOINTS.company.options);
   const {
     options: branchCompanyOptions,
+    defaultCompanyId,
     isLoading: isBranchCompanyLoading,
   } = useBranchCompanies();
   const {
@@ -431,6 +432,12 @@ const InwardTransactionForm = ({
   });
   const { mutate: submitInward } = usePostApiRequest(ENDPOINTS.inward.checkExist, 'GetIncrementCheckExists', { showToast: false });
   const { mutate: saveInward, isLoading: isSaving } = usePostApiRequest(ENDPOINTS.inward.save, 'inwardSave');
+
+  useEffect(() => {
+    if (defaultCompanyId && !form.getFieldValue('operating_company_id')) {
+      form.setFieldsValue({ operating_company_id: defaultCompanyId });
+    }
+  }, [defaultCompanyId, form]);
 
   const applyHeaderDefaults = (increment = null) => {
     const today = dayjs();

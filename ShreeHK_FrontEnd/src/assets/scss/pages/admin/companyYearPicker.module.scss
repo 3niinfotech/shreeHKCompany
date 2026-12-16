@@ -317,9 +317,28 @@
 
 .backWrapper {
   display: flex;
+  align-items: center;
   justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
   margin-bottom: 18px;
   animation: backBtnFade 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.primaryCompanySelector {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-card-bg);
+}
+
+.primaryCompanyRadioGroup {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .backButton {

@@ -524,7 +524,14 @@ const DiamondInventoryTable = () => {
   const [limitDropdownOpen, setLimitDropdownOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [filterCompanyId, setFilterCompanyId] = useState(undefined);
-  const { options: branchCompanyOptions, isLoading: isBranchCompanyLoading } = useBranchCompanies();
+  const { options: branchCompanyOptions, defaultCompanyId, isLoading: isBranchCompanyLoading } = useBranchCompanies();
+  const initializedCompanyRef = useRef(null);
+  useEffect(() => {
+    if (defaultCompanyId && initializedCompanyRef.current !== defaultCompanyId) {
+      initializedCompanyRef.current = defaultCompanyId;
+      setFilterCompanyId(Number(defaultCompanyId));
+    }
+  }, [defaultCompanyId]);
   const [appliedFilters, setAppliedFilters] = useState(DEFAULT_APPLIED_FILTERS);
   const [tableData, setTableData] = useState([]);
   const [isFetching, setIsFetching] = useState(false);
@@ -1296,7 +1303,14 @@ const DiamondInventoryTable = () => {
       width: 106,
       align: "center",
       ellipsis: true,
-      render: (v) => v || "-",
+      render: (v, r) => {
+        if (!v) return "-";
+        return (
+          <Tag color="blue" title={r.companyName || undefined} style={{ fontWeight: 600 }}>
+            {v}
+          </Tag>
+        );
+      },
     },
     {
       title: "Type",

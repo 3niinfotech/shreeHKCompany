@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Modal, Typography, Empty, Button } from "antd";
+import { Modal, Typography, Empty, Button, Radio } from "antd";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   CalendarOutlined,
@@ -202,6 +202,7 @@ const CompanyYearPicker = ({ open, onClose, force = false }) => {
   const setShowContextPicker = useAuthStore((s) => s.setShowContextPicker);
   const [selectedBranch, setSelectedBranch] = useState(null);
   const [selectedCompany, setSelectedCompany] = useState(null);
+  const [primaryCompanyId, setPrimaryCompanyId] = useState(null);
   const [companyOptions, setCompanyOptions] = useState([]);
   const [yearCatalog, setYearCatalog] = useState([]);
   /** branchId → yearId[] ; if set, that branch only sees those years (new branch = current only) */
@@ -223,6 +224,25 @@ const CompanyYearPicker = ({ open, onClose, force = false }) => {
       (c) => normalizeBranchId(c.branchId) === normalizeBranchId(selectedBranch.branchId)
     );
   }, [companyOptions, selectedBranch]);
+
+  useEffect(() => {
+    if (!companiesForBranch.length) {
+      setPrimaryCompanyId(null);
+      return;
+    }
+    const activeMatch = activeCompanyId != null
+      ? companiesForBranch.find((c) => Number(c.companyId) === Number(activeCompanyId))
+      : null;
+    const nextId = activeMatch
+      ? Number(activeMatch.companyId)
+      : Number(companiesForBranch[0].companyId);
+    setPrimaryCompanyId((prev) => {
+      if (prev != null && companiesForBranch.some((c) => Number(c.companyId) === Number(prev))) {
+        return prev;
+      }
+      return nextId;
+    });
+  }, [companiesForBranch, activeCompanyId]);
 
   const yearOptions = useMemo(() => {
     if (!selectedBranch) return [];
@@ -291,6 +311,7 @@ const CompanyYearPicker = ({ open, onClose, force = false }) => {
     // Branch→Year: prefer ShreeHK International (or first ShreeHK) so stock/default company is correct
     if (!companiesForBranch.length) return item;
     const preferred =
+      companiesForBranch.find((c) => Number(c.companyId) === Number(primaryCompanyId)) ||
       companiesForBranch.find((c) => /international/i.test(String(c.companyName || ""))) ||
       companiesForBranch.find((c) => /shree\s*hk/i.test(String(c.companyName || ""))) ||
       companiesForBranch[0];
@@ -673,11 +694,28 @@ const CompanyYearPicker = ({ open, onClose, force = false }) => {
                   onClick={() => {
                     setSelectedCompany(null);
                     setSelectedBranch(null);
+                    setPrimaryCompanyId(null);
                   }}
                 >
                   <ArrowLeftOutlined />
                   <span>Back to Branches</span>
                 </button>
+
+                {companiesForBranch.length > 0 && (
+                  <div className={styles.primaryCompanySelector}>
+                    <Radio.Group
+                      value={primaryCompanyId}
+                      onChange={(e) => setPrimaryCompanyId(Number(e.target.value))}
+                      className={styles.primaryCompanyRadioGroup}
+                    >
+                      {companiesForBranch.map((c) => (
+                        <Radio key={c.companyId} value={Number(c.companyId)}>
+                          {c.companyName}
+                        </Radio>
+                      ))}
+                    </Radio.Group>
+                  </div>
+                )}
               </div>
 
               <div className={styles.yearGrid}>

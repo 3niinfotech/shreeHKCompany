@@ -32,6 +32,9 @@ function mapTxnRow(row, no, balance) {
   return {
     no,
     date: row.date ? moment(row.date).format("DD-MM-YYYY") : "",
+    company: row.company ?? null,
+    company_code: row.company_code || "",
+    company_name: row.company_name || "",
     account: row.account_name || row.book || "",
     book: row.book_name || row.book || "",
     party: row.party_name || row.party || "",

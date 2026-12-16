@@ -31,7 +31,7 @@ const GroupReport = () => {
 
     const { data: filterOpts } = useFetchApi('reportFilterOpts', ENDPOINTS.report.filterOptions);
     const { data: companyData } = useFetchApi('GetCompany', ENDPOINTS.company.options);
-    const { options: branchCompanies } = useBranchCompanies();
+    const { options: branchCompanies, defaultCompanyId, isLoading: isBranchCompanyLoading } = useBranchCompanies();
     const { mutate: fetchGroup, isPending: tableLoading } = usePostApiRequest(ENDPOINTS.report.group, 'groupReport', { showToast: false });
 
     const companyMetaMap = useMemo(() => {
@@ -60,9 +60,18 @@ const GroupReport = () => {
         return [{ value: '', label: 'All Sub Group' }, ...list];
     }, [filterOpts]);
 
+    const initializedCompanyRef = useRef(null);
+    useEffect(() => {
+        if (defaultCompanyId && initializedCompanyRef.current !== defaultCompanyId) {
+            initializedCompanyRef.current = defaultCompanyId;
+            form.setFieldsValue({ filterCompanyId: Number(defaultCompanyId) });
+        }
+    }, [defaultCompanyId, form]);
+
     const handleSearch = () => {
         const v = form.getFieldsValue();
         const payload = {
+            filterCompanyId: v.filterCompanyId ?? defaultCompanyId ?? undefined,
             report: v.reportType || 'memo',
             main_group: v.mainGroup || '',
             sub_group: v.subGroup || '',
@@ -247,6 +256,18 @@ const GroupReport = () => {
                 <div className={`${filterPanelStyles.filterInlineRow} ${styles.saleStockFilterForm}`}>
                     <Form form={form} initialValues={{ reportType: 'memo', company: '0' }}>
                         <div className={styles.filterFieldsFlex}>
+                            <Form.Item name="filterCompanyId" className={styles.filterItem}>
+                                <Select
+                                    allowClear
+                                    showSearch
+                                    placeholder="All Company"
+                                    options={branchCompanies}
+                                    loading={isBranchCompanyLoading}
+                                    optionFilterProp="label"
+                                    popupMatchSelectWidth={false}
+                                    className={styles.fieldDate}
+                                />
+                            </Form.Item>
                             <Form.Item name="reportType" className={styles.filterItem}>
                                 <Select
                                     placeholder="Report Type"

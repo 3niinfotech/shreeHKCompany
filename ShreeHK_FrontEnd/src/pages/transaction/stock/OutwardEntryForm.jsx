@@ -335,6 +335,7 @@ const OutwardEntryForm = ({ outwardType = 'memo' }) => {
   const { data: companyData, isLoading: isCompanyLoading } = useFetchApi('GetCompany', ENDPOINTS.company.options);
   const {
     options: branchCompanyOptions,
+    defaultCompanyId,
     isLoading: isBranchCompanyLoading,
   } = useBranchCompanies();
   const { data: incrementData } = useFetchApi('getIncrement', ENDPOINTS.common.increment);
@@ -343,6 +344,12 @@ const OutwardEntryForm = ({ outwardType = 'memo' }) => {
     const raw = companyData?.Data || companyData?.data || [];
     return Array.isArray(raw) ? raw.map((c) => ({ value: c.id, label: c.name })) : [];
   }, [companyData]);
+
+  useEffect(() => {
+    if (defaultCompanyId && !form.getFieldValue('operating_company_id')) {
+      form.setFieldsValue({ operating_company_id: defaultCompanyId });
+    }
+  }, [defaultCompanyId, form]);
 
   useEffect(() => {
     form.setFieldsValue({

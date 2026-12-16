@@ -36,10 +36,6 @@ import styles from "../../assets/scss/components/inventoryMixingModal.module.scs
 const MODES = [
   { label: "Box to Box", value: "box_to_box", icon: <ArrowRightLeft size={14} /> },
   { label: "Add to Box", value: "to_box", icon: <Boxes size={14} /> },
-  { label: "Add to Parcel", value: "to_parcel", icon: <Package size={14} /> },
-  { label: "Parcel to Box", value: "parcel_to_box", icon: <ArrowRightLeft size={14} /> },
-  { label: "Box to Single", value: "box_to_single", icon: <Undo2 size={14} /> },
-  { label: "Parcel to Single", value: "parcel_to_single", icon: <Undo2 size={14} /> },
 ];
 
 /**
@@ -88,49 +84,27 @@ const InventoryMixingModal = ({
     [selectedRows]
   );
 
-  const [activeMode, setActiveMode] = useState("to_box");
+  const [activeMode, setActiveMode] = useState("box_to_box");
   const [sourceContainerId, setSourceContainerId] = useState(undefined);
 
-  // On open, intelligently pre-select mode & container based on table selection
+  // On open, auto-select Single (to_box) or Box (box_to_box) based on table selection
   useEffect(() => {
     if (open) {
-      if (selectedParcelRow && selectedBoxRow) {
-        setActiveMode("parcel_to_box");
-        setSourceContainerId(selectedParcelRow.id);
-        setTransferTargetBoxId(selectedBoxRow.id);
-        setDestMode("existing");
-      } else if (selectedBoxRows.length >= 2) {
-        setActiveMode("box_to_box");
-        setSourceContainerId(undefined);
-        setTransferTargetBoxId(undefined);
-        setDestMode("existing");
-      } else if (selectedBoxRows.length === 1 && singleRows.length === 0) {
-        // Single box selected in inventory table -> default to Box to Box with placeholder
-        setActiveMode("box_to_box");
-        setSourceContainerId(undefined);
-        setTargetContainerId(undefined);
-        setTransferTargetBoxId(undefined);
-        setDestMode("existing");
-      } else if (selectedBoxRow && singleRows.length > 0) {
-        // Singles + Box selected -> Add to Box with that Box pre-selected as destination
+      if (singleRows.length > 0) {
         setActiveMode("to_box");
-        setTargetContainerId(selectedBoxRow.id);
+        setSourceContainerId(undefined);
+        setTargetContainerId(selectedBoxRow?.id || undefined);
+        setTransferTargetBoxId(undefined);
         setDestMode("existing");
-      } else if (selectedParcelRow && selectedRows.length === 1) {
-        setActiveMode("parcel_to_single");
-        setSourceContainerId(selectedParcelRow.id);
       } else {
-        setActiveMode("to_box");
-        setSourceContainerId(undefined);
-        if (selectedBoxRow) {
-          setTargetContainerId(selectedBoxRow.id);
-          setDestMode("existing");
-        } else {
-          setTargetContainerId(undefined);
-        }
+        setActiveMode("box_to_box");
+        setSourceContainerId(selectedBoxRow?.id || undefined);
+        setTargetContainerId(undefined);
+        setTransferTargetBoxId(selectedBoxRows[1]?.id || undefined);
+        setDestMode("existing");
       }
     }
-  }, [open, selectedBoxRow, selectedBoxRows, selectedParcelRow, selectedRows.length, singleRows.length]);
+  }, [open, singleRows.length, selectedBoxRow, selectedBoxRows]);
 
   // Mode change handler - preserves and defaults selected box
   const handleModeChange = (mode) => {
@@ -652,7 +626,7 @@ const InventoryMixingModal = ({
       title={
         <span>
           <Boxes size={18} style={{ verticalAlign: "middle", marginRight: 8, color: "#1e3a8a" }} />
-          Stock Mixing & Packaging
+          Stock Mixing
         </span>
       }
       footer={null}
@@ -662,18 +636,6 @@ const InventoryMixingModal = ({
       mask={{ closable: false }}
       className={styles.mixingModal}
     >
-      {/* Operation Segmented Modes — ALL MODES ARE ALWAYS VISIBLE */}
-      <div className={styles.modeTabs}>
-        <Segmented
-          options={MODES}
-          value={activeMode}
-          onChange={handleModeChange}
-          block
-          size="middle"
-          style={{ marginTop: "5px" }}
-        />
-      </div>
-
       {/* Stock Summary Strip (Only for Add to Box / Add to Parcel) */}
       {(activeMode === "to_box" || activeMode === "to_parcel") && (
         <div className={styles.summaryCard}>
@@ -712,8 +674,8 @@ const InventoryMixingModal = ({
                 Select Source Box:
               </div>
               <Select
-                placeholder="Search & select Sour
-                ce Box SKU..."
+                placeholder="Search & select Source Box SKU..."
+                style={{ width: "100%" }}
                 allowClear
                 showSearch
                 optionFilterProp="label"
@@ -722,34 +684,6 @@ const InventoryMixingModal = ({
                 options={boxOptions}
               />
             </div>
-
-            {currentContainer && (
-              <div className={styles.containerBanner}>
-                <div className={styles.bannerMain}>
-                  <span>Source Box:</span>
-                  <Tag color="blue" style={{ fontSize: 13, fontWeight: 700 }}>
-                    {currentContainer.sku}
-                  </Tag>
-                </div>
-                <div className={styles.bannerStats}>
-                  <span>
-                    Available:{" "}
-                    <strong>
-                      {Number(currentContainer.polish_carat ?? currentContainer.polishCarat ?? currentContainer.carat ?? 0).toFixed(2)} ct
-                    </strong>
-                  </span>
-                  <span>
-                    Pcs:{" "}
-                    <strong>
-                      {currentContainer.polish_pcs ?? currentContainer.polishPcs ?? currentContainer.pcs ?? 1}
-                    </strong>
-                  </span>
-                  <span>
-                    Rate: <strong>${Number(currentContainer.price || 0).toLocaleString()}</strong>
-                  </span>
-                </div>
-              </div>
-            )}
 
             {sourceContainerId && (
               <>
@@ -876,6 +810,20 @@ const InventoryMixingModal = ({
         {/* MODE: ADD TO BOX */}
         {activeMode === "to_box" && (
           <Space direction="vertical" size="middle" style={{ width: "100%" }}>
+            {singleRows.length > 0 && (
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: "#64748b", marginBottom: 6 }}>
+                  Selected Stones:
+                </div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  {singleRows.map((r) => (
+                    <Tag key={r.id || r.sku} color="blue" style={{ margin: 0, fontWeight: 600 }}>
+                      {r.sku} ({Number(r.polish_carat ?? r.polishCarat ?? r.carat ?? 0).toFixed(2)} ct)
+                    </Tag>
+                  ))}
+                </div>
+              </div>
+            )}
             <div>
               <span style={{ fontWeight: 600, marginRight: 12 }}>Destination:</span>
               <Radio.Group
@@ -1167,34 +1115,6 @@ const InventoryMixingModal = ({
                 options={boxOptions}
               />
             </div>
-
-            {currentContainer && (
-              <div className={styles.containerBanner}>
-                <div className={styles.bannerMain}>
-                  <span>Source Box:</span>
-                  <Tag color="blue" style={{ fontSize: 13, fontWeight: 700 }}>
-                    {currentContainer.sku}
-                  </Tag>
-                </div>
-                <div className={styles.bannerStats}>
-                  <span>
-                    Available:{" "}
-                    <strong>
-                      {Number(currentContainer.polish_carat ?? currentContainer.polishCarat ?? currentContainer.carat ?? 0).toFixed(2)} ct
-                    </strong>
-                  </span>
-                  <span>
-                    Pcs:{" "}
-                    <strong>
-                      {currentContainer.polish_pcs ?? currentContainer.polishPcs ?? currentContainer.pcs ?? 1}
-                    </strong>
-                  </span>
-                  <span>
-                    Rate: <strong>${Number(currentContainer.price || 0).toLocaleString()}</strong>
-                  </span>
-                </div>
-              </div>
-            )}
 
             {sourceContainerId && (
               <>

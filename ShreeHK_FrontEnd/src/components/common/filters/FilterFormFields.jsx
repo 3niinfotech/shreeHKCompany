@@ -6,6 +6,7 @@ import "../../../assets/scss/hooks/useFiltersFormFields.scss";
 const { RangePicker } = DatePicker;
 
 const DEFAULT_FILTER_LABELS = {
+    company: 'Company',
     type: 'Type',
     invoice: 'Invoice No',
     date: 'Date',
@@ -23,6 +24,25 @@ const useFiltersFormFields = (enabledFields = [], fieldConfigs = {}) => {
     };
 
     const fieldNodes = {
+        company: (
+            <Form.Item
+                key="company"
+                name="filterCompanyId"
+                className="filter-item"
+                label={fieldLabel('company')}
+            >
+                <Select
+                    className="width-type"
+                    placeholder="All Company"
+                    showSearch
+                    optionFilterProp="label"
+                    allowClear
+                    loading={fieldConfigs.isCompanyLoading}
+                    options={fieldConfigs.companyOptions || []}
+                    popupMatchSelectWidth={false}
+                />
+            </Form.Item>
+        ),
         stockChecks: (
             <Form.Item
                 key="stockChecks"

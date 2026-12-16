@@ -138,7 +138,7 @@ const TransactionStockTemplate = ({
   const [searchParams] = useSearchParams();
   const companyName = useAuthStore((s) => s.companyName);
   const companyLogo = useAuthStore((s) => s.companyLogo);
-  const { options: branchCompanies, refetch: refetchBranchCompanies } = useBranchCompanies();
+  const { options: branchCompanies, defaultCompanyId, refetch: refetchBranchCompanies } = useBranchCompanies();
   const companyMetaMap = useMemo(() => {
     const map = new Map();
     (branchCompanies || []).forEach((c) => {
@@ -161,6 +161,7 @@ const TransactionStockTemplate = ({
   const [selectedCompany, setSelectedCompany] = useState('');
   const [fromCompany, setFromCompany] = useState('');
   const [toCompany, setToCompany] = useState('');
+  const initializedCompanyRef = useRef(null);
   const [party, setParty] = useState('');
   const [invoice, setInvoice] = useState(() => (searchParams.get('invoice') || '').trim());
   const [filterType, setFilterType] = useState(() => (searchParams.get('type') || '').trim());
@@ -253,6 +254,19 @@ const TransactionStockTemplate = ({
       title === 'Inter Transfer Purchase' ||
       (typeof window !== 'undefined' && window.location.pathname.includes('/inter-transfer/purchase')))
   );
+
+  useEffect(() => {
+    if (defaultCompanyId && initializedCompanyRef.current !== defaultCompanyId) {
+      initializedCompanyRef.current = defaultCompanyId;
+      if (isPurchaseInterTransfer) {
+        setToCompany(Number(defaultCompanyId));
+      } else if (isInterTransfer) {
+        setFromCompany(Number(defaultCompanyId));
+      } else {
+        setSelectedCompany(Number(defaultCompanyId));
+      }
+    }
+  }, [defaultCompanyId, isInterTransfer, isPurchaseInterTransfer]);
 
   const isInward =
     (listEndpoint && String(listEndpoint).includes('/inward/')) ||
@@ -1705,8 +1719,8 @@ const TransactionStockTemplate = ({
     {
       title: isInterTransfer ? 'From Company' : 'Company',
       key: 'company',
-      width: actions.companyWidth || (isInterTransfer ? 120 : 100),
-      align: 'center',
+      width: actions.companyWidth || (isInterTransfer ? 220 : 100),
+      align: isInterTransfer ? 'left' : 'center',
       ellipsis: true,
       render: (_, record) => {
         if (isPurchaseInterTransfer) {
@@ -1714,9 +1728,14 @@ const TransactionStockTemplate = ({
           const baseName = meta?.name || record.party_name || (typeof record.party === 'string' ? record.party : '');
           const code = meta?.code || (Number(record.party) ? meta?.name : baseName) || '—';
           return (
-            <Tag color="blue" title={baseName || undefined} style={{ fontWeight: 600 }}>
-              {code}
-            </Tag>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Tag color="blue" title={baseName || undefined} style={{ fontWeight: 600, margin: 0 }}>
+                {code}
+              </Tag>
+              {baseName && baseName !== code && (
+                <span title={baseName}>{baseName}</span>
+              )}
+            </span>
           );
         }
 
@@ -1725,6 +1744,18 @@ const TransactionStockTemplate = ({
         const baseName = record.company_name || meta?.name || (compId ? `Company #${compId}` : '');
         const code = record.company_shortcut || record.company_code || record.companyShortcut || record.companyCode || meta?.code || '';
         const compDisplay = code || baseName || (compId ? `Company #${compId}` : '—');
+        if (isInterTransfer) {
+          return (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Tag color="blue" title={baseName || undefined} style={{ fontWeight: 600, margin: 0 }}>
+                {compDisplay}
+              </Tag>
+              {baseName && baseName !== compDisplay && (
+                <span title={baseName}>{baseName}</span>
+              )}
+            </span>
+          );
+        }
         return (
           <Tag color="blue" title={baseName || undefined} style={{ fontWeight: 600 }}>
             {compDisplay}
@@ -1753,13 +1784,46 @@ const TransactionStockTemplate = ({
     {
       title: isInterTransfer ? 'To Company' : 'Party',
       key: 'party',
-      width: actions.partyWidth || 180,
+      width: actions.partyWidth || (isInterTransfer ? 220 : 180),
       ellipsis: true,
       render: (_, record) => {
         if (isPurchaseInterTransfer) {
           const compId = record.company != null ? Number(record.company) : null;
           const meta = compId ? companyMetaMap.get(compId) : null;
-          return record.company_name || meta?.name || (compId ? `Company #${compId}` : '-');
+          const baseName = record.company_name || meta?.name || (compId ? `Company #${compId}` : '-');
+          const code = record.company_shortcut || record.company_code || record.companyShortcut || record.companyCode || meta?.code || '';
+          return code ? (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Tag color="blue" title={baseName || undefined} style={{ fontWeight: 600, margin: 0 }}>
+                {code}
+              </Tag>
+              {baseName && baseName !== code && (
+                <span title={baseName}>{baseName}</span>
+              )}
+            </span>
+          ) : baseName;
+        }
+
+        if (isInterTransfer) {
+          const meta = resolveCompanyMeta(record.party) || resolveCompanyMeta(record.party_name);
+          const compId = Number(record.party);
+          const baseName =
+            record.party_name ||
+            meta?.name ||
+            (compId && companyMap.has(compId) ? companyMap.get(compId) : '') ||
+            record.party ||
+            '-';
+          const code = meta?.code || '';
+          return code ? (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Tag color="blue" title={baseName || undefined} style={{ fontWeight: 600, margin: 0 }}>
+                {code}
+              </Tag>
+              {baseName && baseName !== code && (
+                <span title={baseName}>{baseName}</span>
+              )}
+            </span>
+          ) : baseName;
         }
 
         if (record.party_name) return record.party_name;

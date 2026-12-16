@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useRef } from 'react';
+import React, { useMemo, useState, useRef, useEffect } from 'react';
 import {
     Button, Card, Typography, Checkbox, Form, Select, Input, DatePicker, Tag,
 } from 'antd';
@@ -18,6 +18,7 @@ import useTableBodyScrollHeight from '../../hooks/useTableBodyScrollHeight';
 import { SkuLink } from '../../hooks/useSkuModalAction';
 import useAiSalesReport from '../../components/ai/useAiSalesReport';
 import AIResultPanel from '../../components/ai/AIResultPanel';
+import useBranchCompanies from '../../hooks/useBranchCompanies';
 
 const { Text } = Typography;
 const SALE_STATUS_OPTIONS = [
@@ -175,7 +176,16 @@ const TransactionReport = () => {
     const [viewType, setViewType] = useState('party');
 
     const { data: companyData, isLoading: isCompanyLoading } = useFetchApi('GetCompany', ENDPOINTS.company.options);
+    const { options: branchCompanyOptions, defaultCompanyId, isLoading: isBranchCompanyLoading } = useBranchCompanies();
     const { mutate: fetchTransaction, isPending: tableLoading } = usePostApiRequest(ENDPOINTS.report.transaction, 'transactionReport', { showToast: false });
+
+    const initializedCompanyRef = useRef(null);
+    useEffect(() => {
+        if (defaultCompanyId && initializedCompanyRef.current !== defaultCompanyId) {
+            initializedCompanyRef.current = defaultCompanyId;
+            form.setFieldsValue({ filterCompanyId: Number(defaultCompanyId) });
+        }
+    }, [defaultCompanyId, form]);
 
     const companyOptions = useMemo(() => {
         const actualData = Array.isArray(companyData)
@@ -211,6 +221,7 @@ const TransactionReport = () => {
         const saleStatus = v.saleStatus || 'sale';
 
         fetchTransaction({
+            filterCompanyId: v.filterCompanyId || undefined,
             type,
             saleStatus,
             report: saleStatus === 'close' ? 'close_sale' : saleStatus === 'open' || saleStatus === 'report' ? 'sale' : saleStatus,
@@ -346,6 +357,19 @@ const TransactionReport = () => {
                         initialValues={{ saleStatus: 'sale', type: 'company', company: 'all', location: 'all', gia: false, nonGia: false }}
                     >
                         <div className={styles.filterFieldsFlex}>
+                            <Form.Item name="filterCompanyId" className={styles.filterItem}>
+                                <Select
+                                    allowClear
+                                    showSearch
+                                    placeholder="All Company"
+                                    options={branchCompanyOptions}
+                                    loading={isBranchCompanyLoading}
+                                    optionFilterProp="label"
+                                    popupMatchSelectWidth={false}
+                                    className={styles.fieldMd}
+                                />
+                            </Form.Item>
+
                             <Form.Item name="saleStatus" className={styles.filterItem}>
                                 <Select
                                     placeholder="Sale Status"

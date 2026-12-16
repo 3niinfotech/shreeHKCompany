@@ -20,12 +20,15 @@ function queryAsync(sql, values = []) {
  */
 async function getTransactionsFromDb(filters = {}, companyId) {
   let sql = `SELECT t.id, t.date, t.cheque, t.description, t.party, t.type, t.amount, t.book, t.other_party,
-    t.sale_id, t.purchase_id, t.under_subgroup,
+    t.sale_id, t.purchase_id, t.under_subgroup, t.company,
+    c.shortcutName AS company_code,
+    c.name AS company_name,
     p1.name AS party_name,
     p2.name AS other_party_name,
     sg.name AS account_name,
     COALESCE(NULLIF(TRIM(bk.book), ''), t.book) AS book_name
     FROM acc_transaction t
+    LEFT JOIN company c ON t.company = c.id
     LEFT JOIN dai_party p1 ON (t.party = CAST(p1.id AS CHAR) OR t.party = p1.name) AND p1.company = ?
     LEFT JOIN dai_party p2 ON (t.other_party = CAST(p2.id AS CHAR) OR t.other_party = p2.name) AND p2.company = ?
     LEFT JOIN acc_subgroup sg ON t.under_subgroup = sg.id AND (sg.company = ? OR sg.company IS NULL)

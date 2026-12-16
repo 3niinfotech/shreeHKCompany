@@ -5,7 +5,9 @@ const { buildUserContext, userCanAccessCompany } = require("../../tenantHelper.j
 
 async function resolveReportCompanyId(req) {
   const sessionCompanyId = buildUserContext(req).companyId;
-  const requested = Number(req.query?.companyId);
+  const requested = Number(
+    req.body?.filterCompanyId ?? req.body?.operating_company_id ?? req.query?.companyId
+  );
   if (requested > 0) {
     const roll = req.user?.roll;
     if (roll != null && (await userCanAccessCompany(roll, requested))) {
@@ -33,7 +35,7 @@ reportRouter.get("/report/filter-options", authenticateToken, async (req, res) =
 
 reportRouter.post("/report/group", authenticateToken, async (req, res) => {
   try {
-    const companyId = buildUserContext(req).companyId;
+    const companyId = await resolveReportCompanyId(req);
     if (!companyId || companyId <= 0) return res.json({ status: true, Data: [], TotalItems: 0 });
     const userId = Number(req.user?.user_id) || 1;
     const Data = await reportService.getGroupReport(req.body, companyId, userId);
@@ -45,7 +47,7 @@ reportRouter.post("/report/group", authenticateToken, async (req, res) => {
 
 reportRouter.post("/report/transaction", authenticateToken, async (req, res) => {
   try {
-    const companyId = buildUserContext(req).companyId;
+    const companyId = await resolveReportCompanyId(req);
     if (!companyId || companyId <= 0) return res.json({ status: true, Data: [], TotalItems: 0 });
     const userId = Number(req.user?.user_id) || 1;
     const Data = await reportService.getTransactionReport(req.body, companyId, userId);
@@ -57,7 +59,7 @@ reportRouter.post("/report/transaction", authenticateToken, async (req, res) => 
 
 reportRouter.post("/report/sale-stock", authenticateToken, async (req, res) => {
   try {
-    const companyId = buildUserContext(req).companyId;
+    const companyId = await resolveReportCompanyId(req);
     const type = req.body?.type || "sale";
     const allCompanies =
       req.body?.allCompanies === true ||
@@ -137,7 +139,7 @@ reportRouter.get("/report/transfer-history", authenticateToken, async (req, res)
 });
 
 reportRouter.post("/report/outstanding", authenticateToken, async (req, res) => {
-  const companyId = buildUserContext(req).companyId;
+  const companyId = await resolveReportCompanyId(req);
   if (!companyId || companyId <= 0) {
     return res.status(201).json({ status: true, Data: [], message: "No records found" });
   }

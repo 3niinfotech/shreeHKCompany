@@ -1,8 +1,8 @@
 import React, { useMemo, useState, useRef, useEffect, useCallback } from 'react';
-import { Select, DatePicker, Typography, Button, Tooltip } from 'antd';
+import { Select, DatePicker, Typography, Button, Tooltip, Tag } from 'antd';
 import SkeletonAwareTable from '../../components/common/skeleton/SkeletonAwareTable';
 import { toastSuccess, toastError, toastWarning } from '../../utils/toastNotify';
-import { BookOutlined, TeamOutlined, CalendarOutlined, ReloadOutlined, EyeOutlined } from '@ant-design/icons';
+import { BookOutlined, TeamOutlined, CalendarOutlined, ReloadOutlined, EyeOutlined, BankOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useFetchApi, usePostApiRequest } from '../../api/ApiFunction';
 import { ENDPOINTS } from '../../api/endpoints';
@@ -11,6 +11,7 @@ import ExportExcelButton from '../../components/common/ExportExcelButton';
 import { exportPartyReportToExcel } from '../../utils/reportExcelExport';
 import AdvanceAssignedInvoiceModal from '../../components/pages/Advance/AdvanceAssignedInvoiceModal';
 import styles from '../../assets/scss/pages/accountings/transaction.module.scss';
+import useBranchCompanies from '../../hooks/useBranchCompanies';
 
 const { Text } = Typography;
 
@@ -40,6 +41,7 @@ const getInvoiceRecord = (record) => {
 };
 
 const AccPartyReport = () => {
+  const [filterCompanyId, setFilterCompanyId] = useState('');
   const [selectedBook, setSelectedBook] = useState('');
   const [partyId, setPartyId] = useState('');
   const [fromDate, setFromDate] = useState(null);
@@ -55,6 +57,14 @@ const AccPartyReport = () => {
   const { data: bookData } = useFetchApi('accBooks', ENDPOINTS.accountingTxn.books);
   const { data: partyData } = useFetchApi('accPartyList', ENDPOINTS.partyWise.list, { limit: 500, offset: 0 });
   const { data: companyData } = useFetchApi('GetCompany', ENDPOINTS.company.options);
+  const { options: branchCompanyOptions, defaultCompanyId, isLoading: isBranchCompanyLoading } = useBranchCompanies();
+  const initializedCompanyRef = useRef(null);
+  useEffect(() => {
+    if (defaultCompanyId && initializedCompanyRef.current !== defaultCompanyId) {
+      initializedCompanyRef.current = defaultCompanyId;
+      setFilterCompanyId(Number(defaultCompanyId));
+    }
+  }, [defaultCompanyId]);
   const { mutate: fetchTxn, isPending: mutationLoading } = usePostApiRequest(ENDPOINTS.accountingTxn.list, 'accPartyReport', { showToast: false });
 
   const isTableLoading = initialLoading || mutationLoading || limitLoading;
@@ -134,6 +144,23 @@ const AccPartyReport = () => {
 
   const columns = useMemo(() => [
     { title: 'No', dataIndex: 'no', key: 'no', width: 50, align: 'center' },
+    {
+      title: 'Company',
+      dataIndex: 'company_code',
+      key: 'company',
+      width: 90,
+      align: 'center',
+      render: (v, r) => {
+        const compOpt = (branchCompanyOptions || []).find((c) => Number(c.value) === Number(r.company));
+        const code = v || compOpt?.code || '';
+        if (!code) return '-';
+        return (
+          <Tag color="blue" title={r.company_name || compOpt?.name || undefined} style={{ fontWeight: 600 }}>
+            {code}
+          </Tag>
+        );
+      },
+    },
     { title: 'Date', dataIndex: 'date', key: 'date', width: 100, render: (v) => (v && dayjs(v).isValid() ? dayjs(v).format('DD-MM-YYYY') : (v || '-')) },
     { title: 'Account', dataIndex: 'account', key: 'account', width: 190 },
     {
@@ -193,11 +220,12 @@ const AccPartyReport = () => {
       title: 'Balance', dataIndex: 'balance', key: 'balance', width: 110, align: 'right',
       render: (v) => <Text strong>{v}</Text>,
     },
-  ], [resolvePartyName, openInvoiceModal]);
+  ], [resolvePartyName, openInvoiceModal, branchCompanyOptions]);
 
   const handleSearch = useCallback((overrideFilters) => {
     const isOverride = overrideFilters && typeof overrideFilters === 'object' && !overrideFilters.nativeEvent && !overrideFilters.target && !overrideFilters._reactName;
     const filters = isOverride ? overrideFilters : {
+      filterCompanyId: filterCompanyId || undefined,
       book: selectedBook || undefined,
       party: selectedPartyName || undefined,
       partyId: partyId || undefined,
@@ -209,7 +237,7 @@ const AccPartyReport = () => {
       onSuccess: (res) => setDataSource((res?.data || []).map((r, i) => ({ ...r, key: i }))),
       onSettled: () => setInitialLoading(false),
     });
-  }, [fetchTxn, selectedBook, selectedPartyName, partyId, fromDate, toDate]);
+  }, [fetchTxn, filterCompanyId, selectedBook, selectedPartyName, partyId, fromDate, toDate]);
 
   // Load default data on page mount
   useEffect(() => {
@@ -259,6 +287,7 @@ const AccPartyReport = () => {
   };
 
   const handleClearFilters = () => {
+    setFilterCompanyId('');
     setSelectedBook('');
     setPartyId('');
     setFromDate(null);
@@ -268,7 +297,7 @@ const AccPartyReport = () => {
     });
   };
 
-  const activeFilterCount = [selectedBook, partyId, fromDate, toDate].filter(Boolean).length;
+  const activeFilterCount = [filterCompanyId, selectedBook, partyId, fromDate, toDate].filter(Boolean).length;
   const tableRef = useRef(null);
   const [tableHeight, setTableHeight] = useState(160);
 
@@ -331,6 +360,20 @@ const AccPartyReport = () => {
           </>
         )}
       >
+        <FilterField label="Company" icon={<BankOutlined />}>
+          <Select
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            placeholder="All Company"
+            className={filterPanelStyles.filterControl}
+            value={filterCompanyId || undefined}
+            onChange={(v) => setFilterCompanyId(v || '')}
+            loading={isBranchCompanyLoading}
+            options={branchCompanyOptions}
+            popupMatchSelectWidth={false}
+          />
+        </FilterField>
         <FilterField label="Party" icon={<TeamOutlined />}>
           <Select
             allowClear
