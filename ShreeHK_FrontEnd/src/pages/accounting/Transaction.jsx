@@ -1,11 +1,12 @@
-import React, { useMemo, useState, useRef, useCallback } from 'react';
-import { Select, DatePicker, Typography, Button } from 'antd';
+import React, { useMemo, useState, useRef, useCallback, useEffect } from 'react';
+import { Select, DatePicker, Typography, Button, Tag } from 'antd';
 import SkeletonAwareTable from '../../components/common/skeleton/SkeletonAwareTable';
 import {
     BookOutlined,
     TeamOutlined,
     CalendarOutlined,
     ReloadOutlined,
+    BankOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useFetchApi, usePostApiRequest } from '../../api/ApiFunction';
@@ -16,11 +17,13 @@ import { exportPartyReportToExcel } from '../../utils/reportExcelExport';
 import { toastSuccess, toastWarning, toastError } from '../../utils/toastNotify';
 import styles from '../../assets/scss/pages/accountings/transaction.module.scss';
 import useTableBodyScrollHeight from '../../hooks/useTableBodyScrollHeight';
+import useBranchCompanies from '../../hooks/useBranchCompanies';
 
 const { Option } = Select;
 const { Text } = Typography;
 
 const Transaction = () => {
+    const [filterCompanyId, setFilterCompanyId] = useState('');
     const [selectedBook, setSelectedBook] = useState('');
     const [party, setParty] = useState('');
     const [otherParty, setOtherParty] = useState('');
@@ -32,6 +35,14 @@ const Transaction = () => {
 
     const { data: bookData } = useFetchApi('accBooks', ENDPOINTS.accountingTxn.books);
     const { data: companyData } = useFetchApi('GetCompany', ENDPOINTS.company.options);
+    const { options: branchCompanyOptions, defaultCompanyId, isLoading: isBranchCompanyLoading } = useBranchCompanies();
+    const initializedCompanyRef = useRef(null);
+    useEffect(() => {
+        if (defaultCompanyId && initializedCompanyRef.current !== defaultCompanyId) {
+            initializedCompanyRef.current = defaultCompanyId;
+            setFilterCompanyId(Number(defaultCompanyId));
+        }
+    }, [defaultCompanyId]);
     const { mutate: fetchTxn, isPending: mutationLoading } = usePostApiRequest(ENDPOINTS.accountingTxn.list, 'accTransaction', { showToast: false });
 
     const isTableLoading = mutationLoading;
@@ -68,6 +79,23 @@ const Transaction = () => {
 
     const columns = [
         { title: 'No', dataIndex: 'no', key: 'no', width: 50, align: 'center' },
+        {
+            title: 'Company',
+            dataIndex: 'company_code',
+            key: 'company',
+            width: 90,
+            align: 'center',
+            render: (v, r) => {
+                const compOpt = (branchCompanyOptions || []).find((c) => Number(c.value) === Number(r.company));
+                const code = v || compOpt?.code || '';
+                if (!code) return '-';
+                return (
+                    <Tag color="blue" title={r.company_name || compOpt?.name || undefined} style={{ fontWeight: 600 }}>
+                        {code}
+                    </Tag>
+                );
+            },
+        },
         { title: 'Date', dataIndex: 'date', key: 'date', width: 120, render: (v) => (v && dayjs(v).isValid() ? dayjs(v).format('DD-MM-YYYY') : (v || '-')) },
         { title: 'Account', dataIndex: 'account', key: 'account', width: 230 },
         { title: 'Party', dataIndex: 'party', key: 'party', width: 275, render: (v) => resolvePartyName(v) },
@@ -126,6 +154,7 @@ const Transaction = () => {
     const handleSearch = useCallback((overrideFilters) => {
         const isOverride = overrideFilters && typeof overrideFilters === 'object' && !overrideFilters.nativeEvent && !overrideFilters.target && !overrideFilters._reactName;
         const filters = isOverride ? overrideFilters : {
+            filterCompanyId: filterCompanyId || undefined,
             book: selectedBook || undefined,
             party: party || undefined,
             otherParty: otherParty || undefined,
@@ -137,7 +166,7 @@ const Transaction = () => {
         fetchTxn(filters, {
             onSuccess: (res) => setDataSource((res?.data || []).map((r, i) => ({ ...r, key: i }))),
         });
-    }, [fetchTxn, selectedBook, party, otherParty, fromDate, toDate]);
+    }, [fetchTxn, filterCompanyId, selectedBook, party, otherParty, fromDate, toDate]);
 
     const handleExport = async () => {
         if (!dataSource.length) {
@@ -178,6 +207,7 @@ const Transaction = () => {
     };
 
     const handleClearFilters = () => {
+        setFilterCompanyId('');
         setSelectedBook('');
         setParty('');
         setOtherParty('');
@@ -188,6 +218,7 @@ const Transaction = () => {
     };
 
     const activeFilterCount = [
+        filterCompanyId,
         selectedBook,
         party,
         otherParty,
@@ -224,6 +255,21 @@ const Transaction = () => {
                     </>
                 )}
             >
+                <FilterField label="Company" icon={<BankOutlined />}>
+                    <Select
+                        allowClear
+                        showSearch
+                        optionFilterProp="label"
+                        placeholder="All Company"
+                        className={filterPanelStyles.filterControl}
+                        value={filterCompanyId || undefined}
+                        onChange={(v) => setFilterCompanyId(v || '')}
+                        loading={isBranchCompanyLoading}
+                        options={branchCompanyOptions}
+                        popupMatchSelectWidth={false}
+                    />
+                </FilterField>
+
                 <FilterField label="Book" icon={<BookOutlined />}>
                     <Select
                         allowClear

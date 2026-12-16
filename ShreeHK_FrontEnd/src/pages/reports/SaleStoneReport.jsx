@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useRef } from 'react';
+import React, { useMemo, useState, useRef, useEffect } from 'react';
 import { Card, Form, Select, Input, DatePicker, Button, Tag } from 'antd';
 import { toastSuccess, toastError, toastWarning } from '../../utils/toastNotify';
 import dayjs from 'dayjs';
@@ -82,7 +82,7 @@ const SaleStoneReport = () => {
         }
     };
     const { data: companyData } = useFetchApi('GetCompanyAllParties', ENDPOINTS.company.options, { all: '1' });
-    const { options: branchCompanies } = useBranchCompanies();
+    const { options: branchCompanies, defaultCompanyId, isLoading: isBranchCompanyLoading } = useBranchCompanies();
     const { mutate: fetchReport, isPending: tableLoading } = usePostApiRequest(ENDPOINTS.report.saleStock, 'saleStoneReport', { showToast: false });
 
     const companyMetaMap = useMemo(() => {
@@ -101,21 +101,31 @@ const SaleStoneReport = () => {
         return [{ value: '', label: 'All Party' }, ...list.map((c) => ({ value: String(c.id), label: c.name }))];
     }, [companyData]);
 
+    const initializedCompanyRef = useRef(null);
+    useEffect(() => {
+        if (defaultCompanyId && initializedCompanyRef.current !== defaultCompanyId) {
+            initializedCompanyRef.current = defaultCompanyId;
+            form.setFieldsValue({ filterCompanyId: Number(defaultCompanyId) });
+        }
+    }, [defaultCompanyId, form]);
+
+    const filterCompanyId = Form.useWatch('filterCompanyId', form);
     const party = Form.useWatch('party', form);
     const invoiceNo = Form.useWatch('invoiceNo', form);
     const fromDate = Form.useWatch('fromDate', form);
     const toDate = Form.useWatch('toDate', form);
-    const activeCount = [party, invoiceNo, fromDate, toDate].filter(Boolean).length;
+    const activeCount = [filterCompanyId, party, invoiceNo, fromDate, toDate].filter(Boolean).length;
 
     const handleSearch = () => {
         const v = form.getFieldsValue();
         fetchReport({
+            filterCompanyId: v.filterCompanyId || undefined,
             type: v.type || 'sale',
             party: v.party || '',
             invoice: (v.invoiceNo || '').trim(),
             cfrom: v.fromDate ? dayjs(v.fromDate).format('YYYY-MM-DD') : '',
             cto: v.toDate ? dayjs(v.toDate).format('YYYY-MM-DD') : '',
-            allCompanies: true,
+            allCompanies: !v.filterCompanyId,
             limit: 200,
         }, {
             onSuccess: (res) => {
@@ -361,6 +371,18 @@ const SaleStoneReport = () => {
                 <div className={`${filterPanelStyles.filterInlineRow} ${styles.saleStockFilterForm}`}>
                     <Form form={form} initialValues={{ type: 'sale' }}>
                         <div className={styles.filterFieldsFlex}>
+                            <Form.Item name="filterCompanyId" className={styles.filterItem}>
+                                <Select
+                                    allowClear
+                                    showSearch
+                                    placeholder="All Company"
+                                    options={branchCompanies}
+                                    loading={isBranchCompanyLoading}
+                                    optionFilterProp="label"
+                                    popupMatchSelectWidth={false}
+                                    className={styles.fieldDate}
+                                />
+                            </Form.Item>
                             <Form.Item name="type" className={styles.filterItem}>
                                 <Select
                                     placeholder="Type"

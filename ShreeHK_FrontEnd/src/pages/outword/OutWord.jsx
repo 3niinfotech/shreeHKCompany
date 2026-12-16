@@ -114,7 +114,7 @@ const OutWord = () => {
     const [printData, setPrintData] = useState(null);
     const [editForm] = Form.useForm();
 
-    const { options: branchCompanies, refetch: refetchBranchCompanies } = useBranchCompanies();
+    const { options: branchCompanies, defaultCompanyId, refetch: refetchBranchCompanies } = useBranchCompanies();
     const companyMap = useMemo(() => {
         const map = new Map();
         (branchCompanies || []).forEach((c) => {
@@ -299,7 +299,8 @@ const OutWord = () => {
         }
     }, [editDetailData, editForm, editingRecord, companyMap, editCompanyBanks]);
 
-    const { form, renderFilters, handleClear } = useFiltersFormFields(['type', 'invoice', 'date', 'party'], {
+    const { form, renderFilters, handleClear } = useFiltersFormFields(['company', 'type', 'invoice', 'date', 'party'], {
+        companyOptions: branchCompanies,
         typeOptions: [
             { label: 'Out Memo (Memo)', value: 'memo' },
             { label: 'Sale', value: 'sale' },
@@ -313,6 +314,15 @@ const OutWord = () => {
         },
         showLabels: false,
     });
+
+    const initializedCompanyRef = useRef(null);
+    useEffect(() => {
+        if (defaultCompanyId && initializedCompanyRef.current !== defaultCompanyId) {
+            initializedCompanyRef.current = defaultCompanyId;
+            form.setFieldsValue({ filterCompanyId: Number(defaultCompanyId) });
+            setPayload((p) => ({ ...p, filterCompanyId: Number(defaultCompanyId), page: 1 }));
+        }
+    }, [defaultCompanyId, form]);
 
     useEffect(() => {
         const invoiceno = searchParams.get('invoiceno');
@@ -893,7 +903,7 @@ const OutWord = () => {
             <AdvancedFilterPanel
                 title="Memo Transactions"
                 // subtitle="Filter by type, party, invoice, and date range."
-                activeCount={isFilterSelected ? [payload.party, payload.invoiceno, payload.type, payload.from, payload.to].filter(Boolean).length : 0}
+                activeCount={isFilterSelected ? [payload.filterCompanyId, payload.party, payload.invoiceno, payload.type, payload.from, payload.to].filter(Boolean).length : 0}
                 showSearch={false}
                 showClear={false}
                 extraActions={(
@@ -916,7 +926,7 @@ const OutWord = () => {
                                 handleClear();
                                 setHasMore(true);
                                 setSelectedRowKeys([]);
-                                setPayload({ party: "", invoiceno: "", type: "", page: 1, limit: LIMIT, from: "", to: "" });
+                                setPayload({ filterCompanyId: "", party: "", invoiceno: "", type: "", page: 1, limit: LIMIT, from: "", to: "" });
                             }}
                         >
                             Clear Filters
@@ -931,6 +941,7 @@ const OutWord = () => {
                             setHasMore(true);
                             setPayload(p => ({
                                 ...p,
+                                filterCompanyId: all.filterCompanyId || "",
                                 type: all.type || "",
                                 invoiceno: all.invoiceNo || "",
                                 party: all.party || "",

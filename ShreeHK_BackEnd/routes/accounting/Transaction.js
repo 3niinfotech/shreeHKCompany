@@ -1,6 +1,6 @@
 const express = require("express");
 const { authenticateToken } = require("../../authMiddleware.js");
-const { buildUserContext } = require("../../tenantHelper.js");
+const { buildUserContext, userCanAccessCompany } = require("../../tenantHelper.js");
 const transactionService = require("../../services/accounting/transactionService.js");
 const {
   parseTransactionFilters,
@@ -13,7 +13,11 @@ Transaction.use(express.json());
 // POST /transaction - General transaction ledger report
 Transaction.post("/transaction", authenticateToken, async (req, res) => {
   try {
-    const companyId = buildUserContext(req).companyId;
+    let companyId = buildUserContext(req).companyId;
+    const requested = Number(req.body?.filterCompanyId ?? req.body?.operating_company_id);
+    if (requested > 0 && req.user?.roll != null && (await userCanAccessCompany(req.user.roll, requested))) {
+      companyId = requested;
+    }
     const filters = parseTransactionFilters(req.body);
     const result = await transactionService.getGeneralLedgerTransactions(filters, companyId);
     return res.status(200).json(result);

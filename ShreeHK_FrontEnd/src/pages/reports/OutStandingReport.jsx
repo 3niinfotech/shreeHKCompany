@@ -20,6 +20,7 @@ import { exportReportToExcel } from '../../utils/reportExcelExport';
 import useTableBodyScrollHeight from '../../hooks/useTableBodyScrollHeight';
 import styles from '../../assets/scss/pages/report/outStanding.module.scss';
 import SkeletonAwareTable from '../../components/common/skeleton/SkeletonAwareTable';
+import useBranchCompanies from '../../hooks/useBranchCompanies';
 
 const OutStandingReport = () => {
     const [tableData, setTableData] = useState([]);
@@ -66,6 +67,7 @@ const OutStandingReport = () => {
     };
     const location = useLocation();
     const { data: companyData, isLoading: isCompanyLoading } = useFetchApi('GetCompany', ENDPOINTS.company.options);
+    const { options: branchCompanyOptions, defaultCompanyId, isLoading: isBranchCompanyLoading } = useBranchCompanies();
     const { mutate: fetchData, isPending: isSubmitting } = usePostApiRequest(ENDPOINTS.report.outstanding, 'outstanding', { showToast: false });
     const {
         loading: aiReportLoading,
@@ -84,14 +86,24 @@ const OutStandingReport = () => {
     }, [companyData]);
 
     const { renderFilters, form } = useFiltersFormFields(
-        ['invoice', 'type', 'party', 'date'],
+        ['company', 'invoice', 'type', 'party', 'date'],
         {
+            companyOptions: branchCompanyOptions,
+            isCompanyLoading: isBranchCompanyLoading,
             typeOptions: [{ value: 'sale', label: 'Sale Type' }, { value: 'purchase', label: 'Purchase Type' }],
             partyOptions: companyOptions,
             isPartyLoading: isCompanyLoading,
             separateDate: true,
         }
     );
+
+    const initializedCompanyRef = useRef(null);
+    useEffect(() => {
+        if (defaultCompanyId && initializedCompanyRef.current !== defaultCompanyId) {
+            initializedCompanyRef.current = defaultCompanyId;
+            form.setFieldsValue({ filterCompanyId: Number(defaultCompanyId) });
+        }
+    }, [defaultCompanyId, form]);
 
     const selectedType = Form.useWatch('type', form) || 'sale';
     const isPurchase = selectedType === 'purchase';
@@ -101,6 +113,7 @@ const OutStandingReport = () => {
         const toDateVal = currentValues.endDate || currentValues.dateRange?.[1];
 
         const payload = {
+            filterCompanyId: currentValues.filterCompanyId || undefined,
             from: fromDateVal ? dayjs(fromDateVal).format('YYYY-MM-DD') : "",
             to: toDateVal ? dayjs(toDateVal).format('YYYY-MM-DD') : "",
             invoiceno: currentValues.invoiceNo || "",

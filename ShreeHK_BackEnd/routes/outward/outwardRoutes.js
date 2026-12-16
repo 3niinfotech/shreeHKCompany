@@ -98,7 +98,11 @@ outwardRouter.post("/outward/list", authenticateToken, async (req, res) => {
   }
 
   try {
-    const companyIds = await resolveListCompanyIds(userContext, 1);
+    let companyIds = await resolveListCompanyIds(userContext, 1);
+    const reqFilterCompany = Number(post.filterCompanyId ?? post.operating_company_id);
+    if (reqFilterCompany > 0 && companyIds.includes(reqFilterCompany)) {
+      companyIds = [reqFilterCompany];
+    }
     if (!companyIds.length) {
       return res.status(201).json({ status: true, Data: [], total: 0, message: "No records found" });
     }

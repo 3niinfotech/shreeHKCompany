@@ -172,7 +172,7 @@ const CompanyTransferList = () => {
   const navigate = useNavigate();
   const currentCompanyName = useAuthStore((s) => s.companyName) || 'Company';
 
-  const { options: branchCompanies } = useBranchCompanies();
+  const { options: branchCompanies, defaultCompanyId } = useBranchCompanies();
 
   const companyMetaMap = useMemo(() => {
     const map = new Map();
@@ -188,6 +188,13 @@ const CompanyTransferList = () => {
   const [skuSearch, setSkuSearch] = useState('');
   const [fromCompany, setFromCompany] = useState('');
   const [toCompany, setToCompany] = useState('');
+  const initializedCompanyRef = useRef(null);
+  useEffect(() => {
+    if (defaultCompanyId && initializedCompanyRef.current !== defaultCompanyId) {
+      initializedCompanyRef.current = defaultCompanyId;
+      setFromCompany(Number(defaultCompanyId));
+    }
+  }, [defaultCompanyId]);
   const [invoiceSearch, setInvoiceSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [fromDate, setFromDate] = useState(null);
