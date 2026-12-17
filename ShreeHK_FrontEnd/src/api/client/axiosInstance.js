@@ -44,8 +44,23 @@ const getAuthContext = () => {
 api.interceptors.request.use((config) => {
     const { token, companyId, yearId, branchId } = getAuthContext();
     if (token) config.headers.Authorization = `Bearer ${token}`;
-    if (companyId != null && companyId !== "") config.headers["X-Company-Id"] = String(companyId);
-    if (yearId != null && yearId !== "") config.headers["X-Year-Id"] = String(yearId);
+
+    let effectiveCompanyId = companyId;
+    let effectiveYearId = yearId;
+    if (typeof window !== "undefined" && window.location.pathname.startsWith("/accounting")) {
+        try {
+            const acc = JSON.parse(sessionStorage.getItem("accounting-company-storage") || "null")?.state;
+            if (acc?.companyId && acc?.yearId) {
+                effectiveCompanyId = acc.companyId;
+                effectiveYearId = acc.yearId;
+            }
+        } catch {
+            // ignore invalid sessionStorage
+        }
+    }
+
+    if (effectiveCompanyId != null && effectiveCompanyId !== "") config.headers["X-Company-Id"] = String(effectiveCompanyId);
+    if (effectiveYearId != null && effectiveYearId !== "") config.headers["X-Year-Id"] = String(effectiveYearId);
     if (branchId != null && branchId !== "") config.headers["X-Branch-Id"] = String(branchId);
     // Avoid HTTP 304 (cached empty body) on GETs like /admin/branch
     config.headers["Cache-Control"] = "no-cache, no-store, must-revalidate";

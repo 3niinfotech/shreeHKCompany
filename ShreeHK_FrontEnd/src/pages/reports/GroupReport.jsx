@@ -177,8 +177,8 @@ const GroupReport = () => {
     const toUsDate = (value) => formatReportDate(value, true);
 
     const exportHeaders = [
-        { title: 'US Date', key: 'usDate', width: 12, accessor: (row) => formatReportDate(row.date, true) },
-        { title: 'Date', key: 'date', width: 12, accessor: (row) => formatReportDate(row.date, false) },
+        { title: 'US Date', key: 'usDate', width: 12, type: 'd', dateFormat: 'mm-dd-yyyy', accessor: (row) => row.date },
+        { title: 'Date', key: 'date', width: 12, type: 'd', dateFormat: 'dd-mm-yyyy', accessor: (row) => row.date },
         { title: 'Invoice', key: 'invoice', width: 12 },
         { title: 'Sku', key: 'sku', width: 16 },
         { title: 'Lab', key: 'lab', width: 8 },

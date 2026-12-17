@@ -14,7 +14,7 @@ $hover-row: var(--table-row-hover);
 $selected-row: var(--color-table-row-selected);
 $selected-row-border: var(--color-chart-muted);
 $shadow-soft: var(--shadow-inventory-table);
-$row-height: 36px;
+$row-height: 0px;
 
 // Inventory Row Status Color Variables (Certified Stone = Blue, Hold = Gray, Selected = Pink, Memo = Red, Non-GIA = White, Send to Lab = Green)
 $row-green-bg: #dcfce7;
@@ -294,13 +294,28 @@ $finance-empty: var(--color-chart-muted);
         }
 
         .ant-table-tbody>tr>td.ant-table-cell {
-          // Top/bottom padding reduced 30% (4px → 2.8px); left/right unchanged
-          padding: 0px 4px !important;
+          padding: 0px 3px !important;
           color: $body-text;
           border-color: $border-cell !important;
-          min-height: $row-height;
-          // Min-height trick: row grows with tallest cell; vertical-align centers content
-          height: 1px !important;
+          height: $row-height !important;
+          max-height: $row-height !important;
+          font-size: 10px;
+          line-height: 1 !important;
+
+          .ant-tag {
+            line-height: 13px !important;
+            padding: 0 4px !important;
+            font-size: 10px !important;
+            margin: 0 !important;
+          }
+
+          .ant-btn {
+            height: 16px !important;
+            min-height: 16px !important;
+            padding: 0 4px !important;
+            font-size: 10px !important;
+            line-height: 1 !important;
+          }
         }
 
         .ant-table-tbody>tr>td.ant-table-cell:not(.ant-table-selection-column) {
@@ -315,6 +330,7 @@ $finance-empty: var(--color-chart-muted);
         }
 
         .ant-table-tbody>tr {
+          height: $row-height !important;
           transition: background 0.14s ease;
         }
 
@@ -357,7 +373,7 @@ $finance-empty: var(--color-chart-muted);
           width: 36px !important;
           min-width: 36px !important;
           max-width: 36px !important;
-          padding: 8px !important;
+          padding: 0 4px !important;
           text-align: center !important;
           vertical-align: middle !important;
           height: 1px !important;
@@ -367,8 +383,8 @@ $finance-empty: var(--color-chart-muted);
           .inventory-custom-checkbox {
             appearance: none;
             -webkit-appearance: none;
-            width: 15px;
-            height: 15px;
+            width: 13px;
+            height: 13px;
             border: 1.5px solid var(--color-border-dark, #cbd5e1);
             border-radius: 4px;
             background-color: var(--color-bg-card, #ffffff);
@@ -422,8 +438,8 @@ $finance-empty: var(--color-chart-muted);
           }
 
           .ant-checkbox-inner {
-            width: 15px;
-            height: 15px;
+            width: 13px;
+            height: 13px;
             border-radius: 4px;
             border-color: var(--color-chart-muted);
             transition: none;
@@ -671,11 +687,11 @@ a.sku-table-link {
 
 .inventory-lab-tag {
   margin: 0 !important;
-  padding: 1px 7px !important;
-  font-size: 11px !important;
-  line-height: 18px !important;
-  min-height: 20px !important;
-  height: auto !important;
+  padding: 0 5px !important;
+  font-size: 10px !important;
+  line-height: 13px !important;
+  min-height: 15px !important;
+  height: 15px !important;
   font-weight: 600 !important;
   border-radius: 3px !important;
   vertical-align: middle !important;
@@ -716,7 +732,11 @@ a.sku-table-link {
   &.ant-input,
   &.ant-input-affix-wrapper,
   &:where(.ant-input) {
-    height: 28px !important;
+    height: 16px !important;
+    min-height: 16px !important;
+    font-size: 10px !important;
+    line-height: 1 !important;
+    padding-block: 0 !important;
     background: inherit !important;
     border: none !important;
     box-shadow: none !important;

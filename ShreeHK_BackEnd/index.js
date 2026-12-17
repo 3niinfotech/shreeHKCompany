@@ -193,9 +193,12 @@ ensureBranchSchema()
   .catch((err) => console.error("ensureBranchSchema error:", err));
 
 
-if (process.env.ENABLE_HOLD_CRON === "true") {
+if (process.env.ENABLE_HOLD_CRON !== "false") {
   const { runHoldCron } = require("./jobs/holdCron.js");
   const MS_DAY = 24 * 60 * 60 * 1000;
+  setTimeout(() => {
+    runHoldCron().catch((e) => console.error("[holdCron]", e));
+  }, 5000);
   const scheduleNext = () => {
     const now = new Date();
     const next = new Date(now);
@@ -214,7 +217,7 @@ if (process.env.ENABLE_HOLD_CRON === "true") {
     }, delay);
   };
   scheduleNext();
-  console.log("Hold cron scheduler enabled (ENABLE_HOLD_CRON=true)");
+  console.log("Hold cron scheduler enabled (daily 00:05 + startup check)");
 }
 
 app.listen(PORT, async () => {

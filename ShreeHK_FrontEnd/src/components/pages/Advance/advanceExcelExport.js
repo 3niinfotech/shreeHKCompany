@@ -101,16 +101,31 @@ export async function exportAdvanceExcel(records = [], resolvePartyName, resolve
     });
 
     // Row 5+: Data rows (0-indexed row 4+)
+    const parseAdvanceDate = (raw) => {
+      if (!raw) return null;
+      const str = String(raw).trim();
+      if (!str || str === "-" || str.startsWith("0000-00-00")) return null;
+      const dmy = str.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})/);
+      if (dmy && !/^\d{4}/.test(str)) {
+        const dd = parseInt(dmy[1], 10);
+        const mm = parseInt(dmy[2], 10);
+        const yyyy = dmy[3].length === 2 ? parseInt("20" + dmy[3], 10) : parseInt(dmy[3], 10);
+        if (yyyy > 1900 && mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
+          return new Date(yyyy, mm - 1, dd);
+        }
+      }
+      const d = dayjs(raw);
+      if (d.isValid()) {
+        return new Date(d.year(), d.month(), d.date());
+      }
+      return null;
+    };
+
     records.forEach((item, index) => {
       const r = index + 4;
 
-      const dateStr = item.date && dayjs(item.date).isValid()
-        ? dayjs(item.date).format("DD-MM-YYYY")
-        : (item.date ? String(item.date).split("T")[0] : "");
-
-      const useDateStr = item.assign_date && dayjs(item.assign_date).isValid()
-        ? dayjs(item.assign_date).format("DD-MM-YYYY")
-        : (item.assign_date ? String(item.assign_date).split("T")[0] : "");
+      const dateVal = parseAdvanceDate(item.date);
+      const useDateVal = parseAdvanceDate(item.assign_date);
 
       const invoiceStr = item.invoice || item.invoice_id || "";
       const partyStr = item.party_name || (resolvePartyName ? resolvePartyName(item.party) : item.party) || "";
@@ -124,8 +139,8 @@ export async function exportAdvanceExcel(records = [], resolvePartyName, resolve
         : (rawAmount != null ? (rawAmount - (rawUseAmount || 0)) : null);
 
       const rowValues = [
-        { v: dateStr, t: "s", align: "left" },
-        { v: useDateStr, t: "s", align: "left" },
+        dateVal ? { v: dateVal, t: "d", z: "dd-mm-yyyy", align: "left" } : { v: "", t: "s", align: "left" },
+        useDateVal ? { v: useDateVal, t: "d", z: "dd-mm-yyyy", align: "left" } : { v: "", t: "s", align: "left" },
         { v: invoiceStr, t: "s", align: "left" },
         { v: partyStr, t: "s", align: "left" },
         { v: bookStr, t: "s", align: "left" },
@@ -136,7 +151,7 @@ export async function exportAdvanceExcel(records = [], resolvePartyName, resolve
       ];
 
       rowValues.forEach((cellData, c) => {
-        ws[XLSX.utils.encode_cell({ r, c })] = {
+        const cellObj = {
           v: cellData.v,
           t: cellData.t,
           s: {
@@ -152,6 +167,10 @@ export async function exportAdvanceExcel(records = [], resolvePartyName, resolve
             border: BORDER_DATA,
           },
         };
+        if (cellData.z) {
+          cellObj.z = cellData.z;
+        }
+        ws[XLSX.utils.encode_cell({ r, c })] = cellObj;
       });
     });
 

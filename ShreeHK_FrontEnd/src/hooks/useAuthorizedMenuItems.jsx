@@ -1,11 +1,79 @@
 import { useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { House, Settings, Package, Boxes, Repeat, Book, BarChart, ExternalLink, User, Users, Shield, NotebookPen, ArrowLeftRight } from "lucide-react";
+import {
+  House,
+  Settings,
+  Package,
+  Boxes,
+  Repeat,
+  Book,
+  BarChart,
+  ExternalLink,
+  User,
+  Users,
+  Shield,
+  NotebookPen,
+  ArrowLeftRight,
+  Receipt,
+  HandCoins,
+  Wallet,
+  FolderTree,
+  FilePlus2,
+  List,
+  History,
+  UserCheck,
+  FileSpreadsheet,
+  Folder,
+  Folders,
+} from "lucide-react";
 import { getAuthorizedRouteMeta } from "../routes/Routes";
 import { prefetchRoute, prefetchRouteTree } from "../routes/routePrefetch";
 import useAuthUser from "./useAuthUser";
 
-const ICON_MAP = { House, Settings, Package, Boxes, Repeat, Book, BarChart, ExternalLink, User, Users, Shield, NotebookPen, ArrowLeftRight };
+const ICON_MAP = {
+  House,
+  Settings,
+  Package,
+  Boxes,
+  Repeat,
+  Book,
+  BarChart,
+  ExternalLink,
+  User,
+  Users,
+  Shield,
+  NotebookPen,
+  ArrowLeftRight,
+  Receipt,
+  HandCoins,
+  Wallet,
+  FolderTree,
+  FilePlus2,
+  List,
+  History,
+  UserCheck,
+  FileSpreadsheet,
+  Folder,
+  Folders,
+};
+
+const PATH_ICON_MAP = {
+  "/accounting/expense-menu": "Receipt",
+  "/accounting/expanse": "FilePlus2",
+  "/accounting/expanse/table-data": "List",
+  "/accounting/advance-menu": "HandCoins",
+  "/accounting/advance": "HandCoins",
+  "/accounting/advance/table-data": "List",
+  "/accounting/advance-transaction": "History",
+  "/accounting/my-balance": "Wallet",
+  "/accounting/account-transaction": "ArrowLeftRight",
+  "/accounting/party-menu": "Users",
+  "/accounting/party": "UserCheck",
+  "/accounting/party-report": "FileSpreadsheet",
+  "/accounting/grouping-menu": "FolderTree",
+  "/accounting/group": "Folder",
+  "/accounting/subgroup": "Folders",
+};
 
 const renderIcon = (iconName) => {
   if (!iconName) return null;
@@ -49,10 +117,11 @@ export default function useAuthorizedMenuItems(onItemClick) {
               ? item.path
               : `parent-${item.name}-${parentIndex}-${index}`;
 
+          const iconName = item.icon || PATH_ICON_MAP[item.path];
           const menuItem = {
             key: itemKey,
             label: item.name,
-            icon: item.icon ? renderIcon(item.icon) : undefined,
+            icon: iconName ? renderIcon(iconName) : undefined,
             onMouseEnter: () => prefetchRouteTree(item),
           };
 

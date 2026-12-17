@@ -16,7 +16,8 @@ const productHelper = require("../productHelper.js");
 const { logAudit } = require("../services/auditIntegration.js");
 
 async function runHoldCron() {
-  const today = new Date().toISOString().slice(0, 10);
+  const nowLocal = new Date();
+  const today = `${nowLocal.getFullYear()}-${String(nowLocal.getMonth() + 1).padStart(2, "0")}-${String(nowLocal.getDate()).padStart(2, "0")}`;
   const q = (sql, values = []) => helper.query(sql, values);
   const rows = await holdRepository.findExpiredHolds(q, today);
 
