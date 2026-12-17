@@ -42,7 +42,7 @@ import { StoneActionSuccessModal } from "./components/ShopTopActionFilter";
 import SaleSuccessModal from "../../components/inventory/SaleSuccessModal";
 import CompanyTransferSuccessModal from "../../components/inventory/CompanyTransferSuccessModal";
 import CompanyTransferModal from "../../components/inventory/CompanyTransferModal";
-import { ArrowLeftRight } from "lucide-react";
+import { ArrowLeftRight, Gem } from "lucide-react";
 import InventoryTableSection from "./InventoryTableSection";
 import { InventoryFooterDataContext } from "./InventoryFooterDataContext";
 import {
@@ -88,7 +88,7 @@ const DOWNLOAD_EXCEL_PRESETS = {
 };
 
 const DOWNLOAD_MENU_ITEMS = [
-  { key: "export", label: "Export to Excel", icon: <DownloadOutlined /> },
+  { key: "export", label: "Customer Export", icon: <DownloadOutlined /> },
   { key: "iExport", label: "I.Export Excel", icon: <DownloadOutlined /> },
 ];
 
@@ -350,6 +350,32 @@ const InventoryTableFooterConnected = React.memo(function InventoryTableFooterCo
     />
   );
 });
+
+const getInventoryRowStatus = (record) => {
+  const outward = String(record?.outward ?? "").trim().toLowerCase();
+  const hasMemoQty = Number(record?.memoCarat ?? record?.memo_carat ?? 0) > 0;
+
+  if (record?.hold) {
+    return { label: "Hold", value: "hold", color: "default" };
+  }
+  if (outward === "memo" || hasMemoQty) {
+    return { label: "Memo", value: "memo", color: "red" };
+  }
+  if (outward === "consign") {
+    return { label: "Consign", value: "consign", color: "orange" };
+  }
+  if (outward === "lab") {
+    return { label: "Lab", value: "lab", color: "cyan" };
+  }
+  if (outward) {
+    return {
+      label: outward.charAt(0).toUpperCase() + outward.slice(1),
+      value: outward,
+      color: "purple",
+    };
+  }
+  return { label: "Available", value: "available", color: "green" };
+};
 
 const getInventoryRowClass = (record) => {
   let className = "";
@@ -1313,25 +1339,36 @@ const DiamondInventoryTable = () => {
       },
     },
     {
-      title: "Type",
-      key: "groupType",
-      dataIndex: "groupType",
-      width: 60,
+      title: "Status",
+      key: "status",
+      width: 112,
       align: "center",
-      ellipsis: true,
       fixed: "left",
       filters: [
-        { text: "Single", value: "single" },
-        { text: "Box", value: "box" },
-        { text: "Parcel", value: "parcel" },
+        { text: "Available", value: "available" },
+        { text: "Hold", value: "hold" },
+        { text: "Memo", value: "memo" },
+        { text: "Consign", value: "consign" },
+        { text: "Lab", value: "lab" },
       ],
       filterSearch: true,
       onFilter: (value, record) =>
-        String(record.groupType || "").trim().toLowerCase() === String(value).trim().toLowerCase(),
-      render: (text) =>
-        text == null || text === ""
-          ? "-"
-          : <span style={{ textTransform: "capitalize" }}>{String(text)}</span>,
+        getInventoryRowStatus(record).value === String(value).trim().toLowerCase(),
+      render: (_, record) => {
+        const status = getInventoryRowStatus(record);
+        return (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 5, whiteSpace: "nowrap" }}>
+            <Gem
+              size={13}
+              aria-label="Natural Diamond"
+              style={{ color: "var(--color-primary, #1677ff)", flexShrink: 0 }}
+            />
+            <Tag color={status.color} style={{ margin: 0 }}>
+              {status.label}
+            </Tag>
+          </span>
+        );
+      },
     },
     {
       title: "SKU", key: "sku", dataIndex: "sku", width: 100, ellipsis: true, align: "center",

@@ -136,11 +136,15 @@ const resolveNavSelectedKeys = (pathname, routes = []) => {
 
     const walk = (items, ancestors = []) => {
         items.forEach((item) => {
+            const hasChildren = Array.isArray(item.children) && item.children.length > 0;
             const chain = item.path ? [...ancestors, item.path] : ancestors;
-            if (item.path && (pathname === item.path || pathname.startsWith(`${item.path}/`))) {
+            const isMatch =
+                item.path &&
+                (pathname === item.path || (hasChildren && pathname.startsWith(`${item.path}/`)));
+            if (isMatch) {
                 chain.forEach((p) => keys.add(p));
             }
-            if (item.children?.length) walk(item.children, chain);
+            if (hasChildren) walk(item.children, chain);
         });
     };
 
@@ -158,7 +162,15 @@ const NavBar = () => {
         [userWithPerms]
     );
 
-    const menuItems = useAuthorizedMenuItems(() => setVisible(false));
+    const isAccountingMode = location.pathname.startsWith('/accounting');
+    const allMenuItems = useAuthorizedMenuItems(() => setVisible(false));
+    const menuItems = useMemo(() => {
+        if (isAccountingMode) {
+            const accountingRoot = allMenuItems.find((item) => item.key === '/accounting');
+            return Array.isArray(accountingRoot?.children) ? accountingRoot.children : [];
+        }
+        return allMenuItems.filter((item) => item.key !== '/accounting');
+    }, [allMenuItems, isAccountingMode]);
 
     const selectedKeys = useMemo(
         () => resolveNavSelectedKeys(location.pathname, authorizedRoutes),

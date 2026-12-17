@@ -404,8 +404,11 @@ const extractDiffsFromText = (text) => {
 };
 
 const renderDescriptionCell = (value, row, historyRows, oldHistoryRows, onJump, onSearchSku, currentSku) => {
-    const text = String(value || '').trim();
+    const rawText = String(value || '').trim();
     const a = String(row?.action || '').toLowerCase().trim();
+    const text = a === 'hold'
+        ? rawText.replace(/^.*?\bput on Hold for while\.?\s*(?:User Description:\s*)?/i, '').trim()
+        : rawText;
     const isReturn = a === 'memo_return' || a === 'consign_return';
 
     const allRows = [...(historyRows || []), ...(oldHistoryRows || [])];

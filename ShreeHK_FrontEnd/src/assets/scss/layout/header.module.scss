@@ -1071,12 +1071,76 @@
   }
 }
 
+@keyframes accountingNoteVibrate {
+  0%,
+  90%,
+  100% {
+    transform: translateX(0) rotate(0deg);
+  }
+
+  92% {
+    transform: translateX(-2px) rotate(-8deg);
+  }
+
+  94% {
+    transform: translateX(2px) rotate(8deg);
+  }
+
+  96% {
+    transform: translateX(-2px) rotate(-6deg);
+  }
+
+  98% {
+    transform: translateX(2px) rotate(6deg);
+  }
+}
+
+.accountingQuickBtn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0px;
+  min-width: 64px;
+  padding: 3px 6px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.92);
+  cursor: pointer;
+
+  &:hover {
+    color: #fff;
+  }
+}
+
+.accountingNoteIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 26px;
+  color: #fff;
+  animation: accountingNoteVibrate 5s ease-in-out infinite;
+  transform-origin: center;
+}
+
+.accountingQuickLabel {
+  font-size: 12px;
+  font-weight: var(--font-weight-medium);
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  color: inherit;
+}
+
 @media (prefers-reduced-motion: reduce) {
 
   .networkModalRoot :global(.ant-modal-content),
   .networkModalPulse,
   .networkModalIcon,
-  .networkModalProgressBar {
+  .networkModalProgressBar,
+  .accountingNoteIcon {
     animation: none !important;
   }
 }

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Layout, Modal, Tooltip } from "antd";
 import TopbarSearch from "../sub_component/TopBarSearch";
 import ProfileDropdown from "../sub_component/ProfileDropdown";
+import AccountingHeaderButton from "../sub_component/AccountingHeaderButton";
 // import NotificationDropdown from "../sub_component/NotificationDropdown";
 import TaskHeaderButton from "../sub_component/TaskHeaderButton";
 import NavBar from "./NavBar";
@@ -516,6 +517,15 @@ const Header = ({
             </span>
           </Tooltip>
           */}
+          <Tooltip title="Accounting">
+            <span>
+              <AccountingHeaderButton
+                buttonClassName={styles.accountingQuickBtn}
+                iconClassName={styles.accountingNoteIcon}
+                labelClassName={styles.accountingQuickLabel}
+              />
+            </span>
+          </Tooltip>
           <Tooltip title="Profile">
             <span>
               <ProfileDropdown />

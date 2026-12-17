@@ -1308,7 +1308,7 @@ async function holdProducts(post, userContext = {}) {
     skuList.push(productBefore.sku);
 
     const historyDescription = status
-      ? (trimmedDesc ? `Stone put on Hold for while. User Description: ${trimmedDesc}` : "Stone put on Hold for while.")
+      ? trimmedDesc
       : `Stone put unhold and show in inventory. User Description:${trimmedDesc}`;
 
     const beforeSnap = buildFullProductAuditSnapshot(productBefore);
@@ -1372,7 +1372,7 @@ async function holdProducts(post, userContext = {}) {
   const alsku = skuList.join(",");
   const alpid = pidList.join(",");
   const trackDescription = status
-    ? (trimmedDesc ? `${alsku} put on Hold for while. User Description: ${trimmedDesc}` : `${alsku} put on Hold for while.`)
+    ? trimmedDesc
     : `${alsku} put unhold and show in inventory. User Description:${trimmedDesc}`;
 
   try {

@@ -1,5 +1,93 @@
 import { trackExportAudit } from "./auditExportTracker";
 
+const EXCEL_DATE_FORMAT = 'dd-mm-yyyy';
+
+function parseExcelDateValue(raw) {
+  if (raw == null || raw === '') return null;
+  if (raw instanceof Date) {
+    if (Number.isNaN(raw.getTime())) return null;
+    return new Date(raw.getFullYear(), raw.getMonth(), raw.getDate(), raw.getHours(), raw.getMinutes(), raw.getSeconds());
+  }
+  const str = String(raw).trim();
+  if (!str || str === '-' || str === '—' || str.toLowerCase() === 'invalid date' || str.startsWith('0000-00-00')) {
+    return null;
+  }
+
+  if (/[Zz]$|[+-]\d{2}:?\d{2}$/.test(str)) {
+    const parsed = new Date(str);
+    if (!Number.isNaN(parsed.getTime())) {
+      return new Date(
+        parsed.getFullYear(),
+        parsed.getMonth(),
+        parsed.getDate(),
+        parsed.getHours(),
+        parsed.getMinutes(),
+        parsed.getSeconds()
+      );
+    }
+  }
+
+  let yyyy, mm, dd, hh = 0, min = 0, sec = 0;
+  const ymd = str.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})(?:[T\s](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+  const dmy = str.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+
+  if (ymd) {
+    yyyy = parseInt(ymd[1], 10);
+    mm = parseInt(ymd[2], 10);
+    dd = parseInt(ymd[3], 10);
+    if (ymd[4] != null) {
+      hh = parseInt(ymd[4], 10);
+      min = parseInt(ymd[5] || '0', 10);
+      sec = parseInt(ymd[6] || '0', 10);
+    }
+  } else if (dmy) {
+    dd = parseInt(dmy[1], 10);
+    mm = parseInt(dmy[2], 10);
+    yyyy = dmy[3].length === 2 ? parseInt('20' + dmy[3], 10) : parseInt(dmy[3], 10);
+    if (dmy[4] != null) {
+      hh = parseInt(dmy[4], 10);
+      min = parseInt(dmy[5] || '0', 10);
+      sec = parseInt(dmy[6] || '0', 10);
+    }
+  } else {
+    const parsed = new Date(str);
+    if (Number.isNaN(parsed.getTime())) return null;
+    yyyy = parsed.getFullYear();
+    mm = parsed.getMonth() + 1;
+    dd = parsed.getDate();
+    hh = parsed.getHours();
+    min = parsed.getMinutes();
+    sec = parsed.getSeconds();
+  }
+
+  if (!dd || !mm || !yyyy || yyyy <= 1900 || mm < 1 || mm > 12 || dd < 1 || dd > 31) {
+    return null;
+  }
+  const dt = new Date(yyyy, mm - 1, dd, hh, min, sec);
+  if (Number.isNaN(dt.getTime())) return null;
+  return dt;
+}
+
+function isDateColumnHeader(h) {
+  if (!h) return false;
+  if (h.type === 'd') return true;
+  const key = String(h.key || '').toLowerCase();
+  const title = String(h.title || '').toLowerCase();
+  return (
+    key === 'date' ||
+    key === 'invoicedate' ||
+    key === 'due_date' ||
+    key === 'duedate' ||
+    key === 'received_date' ||
+    key === 'out_date' ||
+    key === 'assign_date' ||
+    key === 'date_display' ||
+    key === 'usdate' ||
+    key.includes('date') ||
+    title.includes('date')
+  );
+}
+
 /**
  * Shared Excel export for report tables (Venya reportExport parity).
  */
@@ -38,20 +126,38 @@ export async function exportReportToExcel({
     alignment: { horizontal: 'center', vertical: 'center' },
   };
 
+  const dateColIndices = new Set();
+  headers.forEach((h, idx) => {
+    if (isDateColumnHeader(h)) dateColIndices.add(idx);
+  });
+
   const aoa = [
     headers.map((h) => h.title),
-    ...rows.map((row, rowIndex) => headers.map((h) => {
+    ...rows.map((row, rowIndex) => headers.map((h, colIdx) => {
       const val = typeof h.accessor === 'function' ? h.accessor(row, rowIndex) : row[h.key];
+      if (dateColIndices.has(colIdx)) {
+        const parsedDate = parseExcelDateValue(val);
+        if (parsedDate) return parsedDate;
+      }
       return val == null ? '' : val;
     })),
   ];
 
-  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  const ws = XLSX.utils.aoa_to_sheet(aoa, { cellDates: true });
   ws['!cols'] = headers.map((h) => ({ wch: h.width || 14 }));
 
-  headers.forEach((_, colIdx) => {
+  headers.forEach((h, colIdx) => {
     const cell = ws[XLSX.utils.encode_cell({ r: 0, c: colIdx })];
     if (cell) cell.s = headerStyle;
+    if (dateColIndices.has(colIdx)) {
+      const fmt = h.dateFormat || EXCEL_DATE_FORMAT;
+      for (let r = 1; r <= rows.length; r += 1) {
+        const dataCell = ws[XLSX.utils.encode_cell({ r, c: colIdx })];
+        if (dataCell && dataCell.t === 'd') {
+          dataCell.z = fmt;
+        }
+      }
+    }
   });
 
   const wb = XLSX.utils.book_new();
@@ -88,12 +194,13 @@ function cellValue(header, row, rowIndex) {
   return val == null ? '' : val;
 }
 
-function makeStyledCell(value, { isTitle, isHeader, isTotal, isNumber, titleNoTopLeftBorder }) {
+function makeStyledCell(value, { isTitle, isHeader, isTotal, isNumber, isDate, dateFormat, titleNoTopLeftBorder }) {
   const num = isNumber && value !== '' && value != null && !Number.isNaN(Number(value));
+  const parsedDate = isDate ? parseExcelDateValue(value) : null;
   const border = isTitle && titleNoTopLeftBorder ? TITLE_BORDER_NO_TOP_LEFT : BLACK_BORDER;
-  return {
-    v: num ? Number(value) : (value ?? ''),
-    t: num ? 'n' : 's',
+  const cell = {
+    v: parsedDate ? parsedDate : (num ? Number(value) : (value ?? '')),
+    t: parsedDate ? 'd' : (num ? 'n' : 's'),
     s: {
       font: {
         name: 'Calibri',
@@ -112,6 +219,10 @@ function makeStyledCell(value, { isTitle, isHeader, isTotal, isNumber, titleNoTo
       border,
     },
   };
+  if (parsedDate) {
+    cell.z = dateFormat || EXCEL_DATE_FORMAT;
+  }
+  return cell;
 }
 
 /**
@@ -158,11 +269,14 @@ export async function exportVenyaStyledReport({
     headers.forEach((h, c) => {
       const raw = cellValue(h, row, rowIdx);
       const isNumber = h.type === 'n';
+      const isDate = !isNumber && isDateColumnHeader(h);
       if (totals && h.total && isNumber) {
         totalsAcc[c] = (totalsAcc[c] || 0) + (Number(raw) || 0);
       }
       ws[XLSX.utils.encode_cell({ r: dataStart + rowIdx, c })] = makeStyledCell(raw, {
         isNumber,
+        isDate,
+        dateFormat: h.dateFormat,
       });
     });
   });
@@ -324,37 +438,14 @@ export async function exportPartyReportToExcel({
         String(h.key || '').toLowerCase().includes('date');
 
       if (isDateCol) {
-        if (rawVal) {
+        const parsedDate = parseExcelDateValue(rawVal);
+        if (parsedDate) {
+          cellType = 'd';
+          cellValue = parsedDate;
+          cellFormat = EXCEL_DATE_FORMAT;
+        } else if (rawVal) {
           const dStr = String(rawVal).trim();
-          if (dStr && dStr !== '-' && dStr !== '—' && dStr !== '0000-00-00') {
-            let dd, mm, yyyy;
-            const ymd = dStr.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})/);
-            const dmy = dStr.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})/);
-            if (ymd) {
-              yyyy = parseInt(ymd[1], 10);
-              mm = parseInt(ymd[2], 10);
-              dd = parseInt(ymd[3], 10);
-            } else if (dmy) {
-              dd = parseInt(dmy[1], 10);
-              mm = parseInt(dmy[2], 10);
-              yyyy = dmy[3].length === 2 ? parseInt('20' + dmy[3], 10) : parseInt(dmy[3], 10);
-            } else {
-              const parsed = new Date(dStr);
-              if (!Number.isNaN(parsed.getTime())) {
-                yyyy = parsed.getFullYear();
-                mm = parsed.getMonth() + 1;
-                dd = parsed.getDate();
-              }
-            }
-
-            if (dd && mm && yyyy && yyyy > 1900 && mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
-              cellType = 'd';
-              cellValue = new Date(Date.UTC(yyyy, mm - 1, dd));
-              cellFormat = 'dd-mm-yyyy';
-            } else {
-              cellValue = dStr;
-            }
-          }
+          cellValue = (dStr === '-' || dStr === '—' || dStr === '0000-00-00') ? '' : dStr;
         }
       } else if (h.key === 'credit' || h.key === 'debit') {
         const parsed = parseFloat(rawVal);

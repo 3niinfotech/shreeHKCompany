@@ -1,7 +1,9 @@
 import { useMemo } from "react";
+import { useLocation } from "react-router-dom";
 import { useFetchApi } from "../api/ApiFunction";
 import { ENDPOINTS } from "../api/endpoints";
 import useAuthStore from "../store/Auth.Store";
+import useAccountingCompanyStore from "../store/accountingCompany.store";
 
 const parseBanks = (val) => {
   if (!val) return [];
@@ -19,9 +21,14 @@ const parseBanks = (val) => {
  * Login HK → dropdown shows ShreeHK International, KG Infrastructure, etc.
  */
 export default function useBranchCompanies() {
+  const location = useLocation();
   const sessionCompanyId = useAuthStore((s) => s.companyId);
+  const accountingCompanyId = useAccountingCompanyStore((s) => s.companyId);
   const branchId = useAuthStore((s) => s.branchId);
   const branchName = useAuthStore((s) => s.branchName);
+  const isAccountingRoute = location.pathname.startsWith("/accounting");
+  const effectiveCompanyId =
+    isAccountingRoute && accountingCompanyId ? Number(accountingCompanyId) : sessionCompanyId;
 
   const { data, isLoading, refetch, isFetching, isError, error } = useFetchApi(
     "branchCompanies",
@@ -53,10 +60,10 @@ export default function useBranchCompanies() {
   }, [data]);
 
   const defaultCompanyId = useMemo(() => {
-    const sid = sessionCompanyId != null ? Number(sessionCompanyId) : null;
+    const sid = effectiveCompanyId != null ? Number(effectiveCompanyId) : null;
     if (sid && options.some((o) => Number(o.value) === sid)) return sid;
     return options[0]?.value ?? sid ?? undefined;
-  }, [options, sessionCompanyId]);
+  }, [options, effectiveCompanyId]);
 
   return {
     options,
