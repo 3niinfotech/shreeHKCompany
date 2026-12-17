@@ -93,14 +93,14 @@ const InventoryMixingModal = ({
       if (singleRows.length > 0) {
         setActiveMode("to_box");
         setSourceContainerId(undefined);
-        setTargetContainerId(selectedBoxRow?.id || undefined);
+        setTargetContainerId(selectedBoxRow?.id != null ? Number(selectedBoxRow.id) : undefined);
         setTransferTargetBoxId(undefined);
         setDestMode("existing");
       } else {
         setActiveMode("box_to_box");
-        setSourceContainerId(selectedBoxRow?.id || undefined);
+        setSourceContainerId(selectedBoxRow?.id != null ? Number(selectedBoxRow.id) : undefined);
         setTargetContainerId(undefined);
-        setTransferTargetBoxId(selectedBoxRows[1]?.id || undefined);
+        setTransferTargetBoxId(selectedBoxRows[1]?.id != null ? Number(selectedBoxRows[1].id) : undefined);
         setDestMode("existing");
       }
     }
@@ -175,17 +175,16 @@ const InventoryMixingModal = ({
     if (selectedBoxRow && !list.some((b) => Number(b.id) === Number(selectedBoxRow.id))) {
       list.unshift(selectedBoxRow);
     }
-    return list.map((b) => ({
-      value: b.id,
-      label: `${b.sku} (${b.polish_carat || 0} ct, ${b.polish_pcs || 0} pcs)`,
-      raw: b,
-    }));
+    return list.map((b) => {
+      const ct = Number(b.polish_carat ?? b.polishCarat ?? b.carat ?? 0);
+      const pcs = Number(b.polish_pcs ?? b.polishPcs ?? b.pcs ?? 0);
+      return {
+        value: Number(b.id),
+        label: `${b.sku} (${ct} ct, ${pcs} pcs)`,
+        raw: b,
+      };
+    });
   }, [boxListData, selectedBoxRow]);
-
-  // Filter box options for target box in box-to-box mode so user cannot select source box as target
-  const targetBoxOptionsForBoxToBox = useMemo(() => {
-    return boxOptions.filter((b) => Number(b.value) !== Number(sourceContainerId));
-  }, [boxOptions, sourceContainerId]);
 
   const parcelOptions = useMemo(() => {
     const rows = parcelListData?.Data || [];
@@ -287,6 +286,60 @@ const InventoryMixingModal = ({
       { pcs: 0, carat: 0, amount: 0 }
     );
   }, [singleRows]);
+
+  const pendingAddition = useMemo(() => {
+    if (activeMode === "to_box") {
+      return {
+        pcs: Number(singleTotals.pcs || 0),
+        carat: Number(singleTotals.carat || 0),
+      };
+    }
+    if (childStones.length > 0) {
+      const chosen = childStones.filter((s) => selectedChildKeys.includes(s.id));
+      return chosen.reduce(
+        (acc, s) => ({
+          pcs: acc.pcs + Number(s.polish_pcs || 0),
+          carat: acc.carat + Number(s.polish_carat || 0),
+        }),
+        { pcs: 0, carat: 0 }
+      );
+    }
+    return {
+      pcs: Number(sepPcs || 0),
+      carat: Number(sepCarat || 0),
+    };
+  }, [activeMode, singleTotals, childStones, selectedChildKeys, sepPcs, sepCarat]);
+
+  // Filter box options for target box in box-to-box mode so user cannot select source box as target
+  const targetBoxOptionsForBoxToBox = useMemo(() => {
+    return boxOptions
+      .filter((b) => Number(b.value) !== Number(sourceContainerId))
+      .map((b) => {
+        if (Number(b.value) !== Number(transferTargetBoxId)) return b;
+        const baseCt = Number(b.raw.polish_carat ?? b.raw.polishCarat ?? b.raw.carat ?? 0);
+        const basePcs = Number(b.raw.polish_pcs ?? b.raw.polishPcs ?? b.raw.pcs ?? 0);
+        const nextCt = Number((baseCt + pendingAddition.carat).toFixed(3));
+        const nextPcs = basePcs + pendingAddition.pcs;
+        return {
+          ...b,
+          label: `${b.raw.sku} (${nextCt} ct, ${nextPcs} pcs)`,
+        };
+      });
+  }, [boxOptions, sourceContainerId, transferTargetBoxId, pendingAddition]);
+
+  const targetBoxOptionsForToBox = useMemo(() => {
+    return boxOptions.map((b) => {
+      if (Number(b.value) !== Number(targetContainerId)) return b;
+      const baseCt = Number(b.raw.polish_carat ?? b.raw.polishCarat ?? b.raw.carat ?? 0);
+      const basePcs = Number(b.raw.polish_pcs ?? b.raw.polishPcs ?? b.raw.pcs ?? 0);
+      const nextCt = Number((baseCt + pendingAddition.carat).toFixed(3));
+      const nextPcs = basePcs + pendingAddition.pcs;
+      return {
+        ...b,
+        label: `${b.raw.sku} (${nextCt} ct, ${nextPcs} pcs)`,
+      };
+    });
+  }, [boxOptions, targetContainerId, pendingAddition]);
 
   const avgSinglePrice = singleTotals.carat > 0 ? Number((singleTotals.amount / singleTotals.carat).toFixed(2)) : 0;
 
@@ -849,7 +902,7 @@ const InventoryMixingModal = ({
                   optionFilterProp="label"
                   value={targetContainerId}
                   onChange={setTargetContainerId}
-                  options={boxOptions}
+                  options={targetBoxOptionsForToBox}
                 />
               </div>
             ) : (
