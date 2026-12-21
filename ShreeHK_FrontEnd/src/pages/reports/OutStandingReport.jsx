@@ -98,12 +98,32 @@ const OutStandingReport = () => {
     );
 
     const initializedCompanyRef = useRef(null);
+    const invoiceDebounceRef = useRef(null);
+
+    useEffect(() => () => {
+        if (invoiceDebounceRef.current) clearTimeout(invoiceDebounceRef.current);
+    }, []);
+
     useEffect(() => {
         if (defaultCompanyId && initializedCompanyRef.current !== defaultCompanyId) {
             initializedCompanyRef.current = defaultCompanyId;
             form.setFieldsValue({ filterCompanyId: Number(defaultCompanyId) });
         }
     }, [defaultCompanyId, form]);
+
+    const handleFilterValuesChange = (changedValues, allValues) => {
+        if (invoiceDebounceRef.current) {
+            clearTimeout(invoiceDebounceRef.current);
+            invoiceDebounceRef.current = null;
+        }
+        if (Object.prototype.hasOwnProperty.call(changedValues, 'invoiceNo')) {
+            invoiceDebounceRef.current = setTimeout(() => {
+                handleSearch(allValues);
+            }, 350);
+            return;
+        }
+        handleSearch(allValues);
+    };
 
     const selectedType = Form.useWatch('type', form) || 'sale';
     const isPurchase = selectedType === 'purchase';
@@ -353,7 +373,7 @@ const OutStandingReport = () => {
                 )}
             >
                 <div className={`${filterPanelStyles.filterInlineRow} ${styles.filterRow}`}>
-                    <Form form={form}>
+                    <Form form={form} onValuesChange={handleFilterValuesChange}>
                         {renderFilters()}
                     </Form>
                 </div>

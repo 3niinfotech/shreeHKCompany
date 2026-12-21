@@ -37,7 +37,8 @@ async function getTransactionsFromDb(filters = {}, companyId) {
       OR t.book = bk.book
       OR (t.book REGEXP '^[0-9]+$' AND bk.id = CAST(t.book AS UNSIGNED))
     ) AND (bk.company = ? OR bk.company IS NULL)
-    WHERE (t.deleted = 0 OR t.deleted IS NULL) AND t.company = ?`;
+    WHERE (t.is_deleted = 0 OR t.is_deleted IS NULL)
+      AND (t.deleted = 0 OR t.deleted IS NULL) AND t.company = ?`;
   const values = [companyId, companyId, companyId, companyId, companyId];
 
   if (filters.book) {
@@ -107,7 +108,7 @@ async function getAdvanceReportTransactionsFromDb(filters = {}, companyId) {
 async function getDistinctBooksFromDb(companyId) {
   const sql = `SELECT DISTINCT TRIM(book) AS name
                FROM dai_book
-               WHERE (company = ? OR company IS NULL) AND book IS NOT NULL AND TRIM(book) <> '' AND (deleted = 0 OR deleted IS NULL)
+               WHERE company = ? AND book IS NOT NULL AND TRIM(book) <> '' AND (deleted = 0 OR deleted IS NULL)
                ORDER BY name`;
   return queryAsync(sql, [companyId]);
 }
