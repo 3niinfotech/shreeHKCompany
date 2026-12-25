@@ -158,6 +158,12 @@ const Header = ({
   const offlineTimerRef = useRef(null);
   const reconnectTimerRef = useRef(null);
   const authCompanyName = useAuthStore((s) => s.companyName);
+  const branchName = useAuthStore((s) => s.branchName);
+  const branchShortcut = useAuthStore((s) => s.branchShortcut);
+  const activeBranchLabel = useMemo(() => {
+    const label = (branchName || branchShortcut || "").trim();
+    return label || null;
+  }, [branchName, branchShortcut]);
   const companyColorCode = useAuthStore((s) => s.companyColorCode);
   const branchColorCode = useAuthStore((s) => s.branchColorCode);
   const activeHeaderBgColor = useMemo(
@@ -364,14 +370,21 @@ const Header = ({
           )}
 
           {!hideLogo && (
-            <Link to="/dashboard" className={styles.logoLink} title={displayFullName}>
-              <span className={styles.logoIcon}>
-                {/* <Gem size={20} strokeWidth={2.2} /> */}
-                <img src={logo} alt="logo" className={styles.logoImage} />
-              </span>
-              {companyName ? "" : null}
-              {/*<span className={styles.logoText}>{companyName}</span> */}
-            </Link>
+            <>
+              <Link to="/dashboard" className={styles.logoLink} title={displayFullName}>
+                <span className={styles.logoIcon}>
+                  {/* <Gem size={20} strokeWidth={2.2} /> */}
+                  <img src={logo} alt="logo" className={styles.logoImage} />
+                </span>
+                {companyName ? "" : null}
+                {/*<span className={styles.logoText}>{companyName}</span> */}
+              </Link>
+              {activeBranchLabel && (
+                <span className={styles.branchBadge} title={`Branch: ${activeBranchLabel}`}>
+                  {activeBranchLabel}
+                </span>
+              )}
+            </>
           )}
 
           <div className={styles.headerSearch}>

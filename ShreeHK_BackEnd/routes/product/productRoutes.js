@@ -719,6 +719,14 @@ productRouter.post("/product/save", authenticateToken, async (req, res) => {
     return res.status(400).json({ error: "Product not found." });
   }
 
+  if (body.stone_type !== undefined) {
+    const stVal = body.stone_type === "" || body.stone_type === null ? null : String(body.stone_type).trim().toUpperCase();
+    if (stVal !== null && stVal !== "NATURAL" && stVal !== "LAB_GROWN") {
+      return res.status(400).json({ error: "stone_type must be NATURAL, LAB_GROWN, or null" });
+    }
+    body.stone_type = stVal;
+  }
+
   let message = "There was an error. Please check it";
 
   try {
@@ -805,6 +813,35 @@ productRouter.post("/product/save", authenticateToken, async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: err.message });
+  }
+});
+
+productRouter.post("/product/bulk-stone-type", authenticateToken, async (req, res) => {
+  const ctx = buildUserContext(req);
+  if (!ctx.companyId || ctx.companyId <= 0) {
+    return res.status(403).json({ status: false, message: "Valid tenant company context is required" });
+  }
+  const ids = Array.isArray(req.body?.productIds)
+    ? req.body.productIds.map((x) => Number(x)).filter((n) => Number.isFinite(n) && n > 0)
+    : [];
+  if (!ids.length) {
+    return res.status(400).json({ status: false, message: "Select at least one packet" });
+  }
+  const raw = req.body?.stone_type;
+  const stVal = raw === undefined || raw === null || raw === "" ? null : String(raw).trim().toUpperCase();
+  if (stVal !== null && stVal !== "NATURAL" && stVal !== "LAB_GROWN") {
+    return res.status(400).json({ status: false, message: "Invalid stone_type (expected NATURAL, LAB_GROWN, or null)" });
+  }
+  try {
+    const result = await helper.runInTransaction(async (q) => {
+      return q(
+        `UPDATE dai_product SET stone_type = ? WHERE id IN (?) AND company = ? AND (deleted = 0 OR deleted IS NULL)`,
+        [stVal, ids, ctx.companyId]
+      );
+    });
+    return res.json({ status: true, updated: Number(result?.affectedRows || 0), stone_type: stVal });
+  } catch (err) {
+    return res.status(500).json({ status: false, message: err.message || "Failed to update stone_type" });
   }
 });
 

@@ -7,7 +7,7 @@ const helper = require("../../helper.js");
 const { buildUserContext, metaQuery } = require("../../tenantHelper.js");
 const commonRouter = express.Router();
 
-const SECRET_KEY = "NitechDigitalServices";
+const { JWT_SECRET: SECRET_KEY } = require("../../config/jwt.js");
 
 commonRouter.use(bodyParser.json());
 
@@ -83,12 +83,9 @@ commonRouter.get("/common/getIncrement", authenticateToken, async (req, res) => 
       const numeric = user[field].replace(prefixRe, "").trim() || "1";
       user[field] = numeric;
       try {
-        await new Promise((resolve, reject) => {
-          connection.query(
-            `UPDATE dai_incrementid SET ${field} = ? WHERE company = ?`,
-            [numeric, companyId],
-            (err) => (err ? reject(err) : resolve())
-          );
+        await helper.runInTransaction(async (q) => {
+          await q("SELECT * FROM dai_incrementid WHERE company = ? FOR UPDATE", [companyId]);
+          await q(`UPDATE dai_incrementid SET ${field} = ? WHERE company = ?`, [numeric, companyId]);
         });
       } catch (_) {
         /* non-fatal */
@@ -119,10 +116,13 @@ commonRouter.get("/common/getIncrement", authenticateToken, async (req, res) => 
         user.outward = String(nextEntry);
         user.invoice = String(nextInvoice);
         if (nextEntry !== seqEntry || nextInvoice !== seqInvoice) {
-          await queryAsync(
-            "UPDATE dai_incrementid SET outward = ?, invoice = ? WHERE company = ?",
-            [String(nextEntry), String(nextInvoice), companyId]
-          );
+          await helper.runInTransaction(async (q) => {
+            await q("SELECT * FROM dai_incrementid WHERE company = ? FOR UPDATE", [companyId]);
+            await q(
+              "UPDATE dai_incrementid SET outward = ?, invoice = ? WHERE company = ?",
+              [String(nextEntry), String(nextInvoice), companyId]
+            );
+          });
         }
       } catch (_) {
         /* non-fatal — form still works; sendTo allocates server-side */

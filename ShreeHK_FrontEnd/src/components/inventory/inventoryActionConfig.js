@@ -46,6 +46,7 @@ export const INVENTORY_ACTION_THEME = {
   reservation: toneTheme("Reserve", INVENTORY_ROW_TONES.grey),
   lab: toneTheme("Send to Lab", INVENTORY_ROW_TONES.green),
   toExport: toneTheme("To Export", INVENTORY_ROW_TONES.blue),
+  stoneType: toneTheme("Set Growth Type", INVENTORY_ROW_TONES.blue),
 };
 
 export const INVENTORY_ACTION_FIELDS = {
@@ -78,6 +79,19 @@ export const INVENTORY_ACTION_FIELDS = {
     { name: "cost", label: "New Cost", type: "number", span: 12 },
     { name: "price", label: "New Price", type: "number", span: 12 },
     { name: "rap_price", label: "New Rap Price", type: "number", span: 12 },
+  ],
+  stoneType: [
+    {
+      name: "stone_type",
+      label: "Growth Type",
+      type: "select",
+      span: 24,
+      options: [
+        { label: "Unspecified", value: "" },
+        { label: "Natural", value: "NATURAL" },
+        { label: "Lab-grown", value: "LAB_GROWN" },
+      ],
+    },
   ],
   labelA4: [
     { name: "labelType", label: "Label Type", type: "select", required: true, span: 12, options: [{ label: "A4 Standard", value: "a4" }, { label: "A4 Detailed", value: "a4d" }] },

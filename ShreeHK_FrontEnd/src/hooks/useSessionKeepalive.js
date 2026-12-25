@@ -55,7 +55,6 @@ const useSessionKeepalive = () => {
 
         if (state === "s0") {
           await logout();
-          toast.error("Your session has expired. Please sign in again.");
           navigate("/auth/login", { replace: true });
           return;
         }

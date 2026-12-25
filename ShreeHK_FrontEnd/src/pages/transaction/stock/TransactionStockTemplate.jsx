@@ -1455,6 +1455,7 @@ const TransactionStockTemplate = ({
             products: payload.products,
             record: payload.record,
             narretion: payload.narretion,
+            return_date: payload.return_date,
           }
           : payload;
       const ok = await postAction(endpoint, body);
@@ -1978,7 +1979,7 @@ const TransactionStockTemplate = ({
                   }}
                 >
                   <RollbackOutlined />
-                  {displayType === 'export' ? 'Sale Return' : (actions.returnBtnText || 'Return')}
+                  {displayType === 'export' ? (actions.returnBtnText || 'Sale Return') : (actions.returnBtnText || 'Return')}
                 </button>
               )}
               {actions.showMemoToSale && (
@@ -2030,7 +2031,7 @@ const TransactionStockTemplate = ({
                   }}
                 >
                   <ExportOutlined />
-                  To Export
+                  {actions.toExportBtnText || 'To Export'}
                 </button>
               )}
               {actions.showToPurchase && displayType === 'import' && (

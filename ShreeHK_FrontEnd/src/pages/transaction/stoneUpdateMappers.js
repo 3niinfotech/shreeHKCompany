@@ -22,6 +22,7 @@ export const PRODUCT_FIELDS = [
   "hide",
   "group_type",
   "category",
+  "stone_type",
 ];
 
 /** dai-product_value columns (POST /product/save values object) */
@@ -70,6 +71,7 @@ export const mapApiToForm = (data) => {
     argyle_color: data.argyle_color ?? "",
     mining: data.mining ?? "",
     origin: data.origin ?? "",
+    stone_type: data.stone_type ?? "",
     report_no: data.report_no ?? "",
     shape: data.shape ?? "",
     clarity: data.clarity ?? "",

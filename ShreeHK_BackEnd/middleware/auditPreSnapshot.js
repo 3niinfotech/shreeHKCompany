@@ -4,7 +4,7 @@ const { fetchRowById, fetchRowByField } = require("../services/auditMutationHelp
 const { findRule, resolveIdSource } = require("../config/auditSnapshotRegistry.js");
 const { setAuditContext } = require("./auditContext.js");
 
-const SECRET_KEY = process.env.JWT_SECRET || "NitechDigitalServices";
+const { JWT_SECRET: SECRET_KEY } = require("../config/jwt.js");
 
 const SKIP_PREFIXES = [
   "/admin/activity-log",

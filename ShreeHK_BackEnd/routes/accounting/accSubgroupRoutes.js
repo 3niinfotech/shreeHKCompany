@@ -10,11 +10,14 @@ accSubgroupRouter.use(express.json());
 
 accSubgroupRouter.get("/accounting/subgroup", authenticateToken, (req, res) => {
   const companyId = buildUserContext(req).companyId;
+  if (!companyId || companyId <= 0) {
+    return res.status(403).json({ error: "Valid tenant company context is required" });
+  }
   const sql = `
     SELECT s.id, s.name, s.under, g.name AS under_name
     FROM acc_subgroup s
-    LEFT JOIN acc_group g ON (s.under = g.id OR s.under = g.name)
-    WHERE (s.company = ? OR s.company = 1 OR s.company IS NULL) AND (s.deleted = 0 OR s.deleted IS NULL)
+    LEFT JOIN acc_group g ON g.company = s.company AND (g.deleted = 0 OR g.deleted IS NULL) AND (s.under = g.id OR s.under = g.name)
+    WHERE s.company = ? AND (s.deleted = 0 OR s.deleted IS NULL)
     ORDER BY s.name
   `;
   connection.query(sql, [companyId], (err, data) => {
@@ -25,7 +28,10 @@ accSubgroupRouter.get("/accounting/subgroup", authenticateToken, (req, res) => {
 
 accSubgroupRouter.post("/accounting/subgroup/save", authenticateToken, async (req, res) => {
   const { id, name } = req.body;
-  const companyId = buildUserContext(req).companyId || 1;
+  const companyId = buildUserContext(req).companyId;
+  if (!companyId || companyId <= 0) {
+    return res.status(403).json({ error: "Valid tenant company context is required" });
+  }
   const under = req.body.under !== undefined ? req.body.under : (req.body.group_id !== undefined ? req.body.group_id : null);
   if (!name) return res.status(400).json({ error: "name required" });
 
@@ -85,6 +91,9 @@ accSubgroupRouter.post("/accounting/subgroup/save", authenticateToken, async (re
 accSubgroupRouter.delete("/accounting/subgroup/delete", authenticateToken, async (req, res) => {
   const id = parseInt(req.query.deleteId, 10);
   const companyId = buildUserContext(req).companyId;
+  if (!companyId || companyId <= 0) {
+    return res.status(403).json({ error: "Valid tenant company context is required" });
+  }
   if (!id || isNaN(id)) {
     return res.status(400).json({ error: "Invalid or missing deleteId" });
   }

@@ -1,5 +1,6 @@
 const moment = require("moment");
 const transactionRepository = require("../../repositories/accounting/transactionRepository.js");
+const { toCents, addCents, subCents, centsToNumber } = require("../../utils/moneyMath.js");
 
 /**
  * Format a raw database transaction row into a standardized ledger response object
@@ -13,8 +14,10 @@ function extractInvoiceFromDescription(description) {
   return match?.[1] || "";
 }
 
-function mapTxnRow(row, no, balance) {
-  const amount = parseFloat(row.amount) || 0;
+function mapTxnRow(row, no, balanceCents) {
+  const amountCents = toCents(row.amount);
+  const amount = centsToNumber(amountCents);
+  const balance = centsToNumber(balanceCents);
   const isCredit = String(row.type).toLowerCase() === "cr" || String(row.type).toLowerCase() === "credit";
   const credit = isCredit ? amount : 0;
   const debit = !isCredit ? amount : 0;
@@ -68,12 +71,12 @@ async function getGeneralLedgerTransactions(filters, companyId) {
   }
 
   const rows = await transactionRepository.getTransactionsFromDb(filters, companyId);
-  let balance = 0;
+  let balanceCents = 0n;
   const data = rows.map((row, idx) => {
-    const amount = parseFloat(row.amount) || 0;
+    const amountCents = toCents(row.amount);
     const isCredit = String(row.type).toLowerCase() === "cr" || String(row.type).toLowerCase() === "credit";
-    balance += isCredit ? amount : -amount;
-    return mapTxnRow(row, idx + 1, balance);
+    balanceCents = isCredit ? addCents(balanceCents, amountCents) : subCents(balanceCents, amountCents);
+    return mapTxnRow(row, idx + 1, balanceCents);
   });
 
   return {
@@ -97,11 +100,13 @@ async function getAdvanceReportTransactions(filters, companyId) {
   }
 
   const rows = await transactionRepository.getAdvanceReportTransactionsFromDb(filters, companyId);
-  let balance = 0;
+  let balanceCents = 0n;
   const data = rows.map((row, idx) => {
-    const amount = parseFloat(row.amount) || 0;
+    const amountCents = toCents(row.amount);
+    const amount = centsToNumber(amountCents);
     const isCredit = String(row.type).toLowerCase() === "cr" || String(row.type).toLowerCase() === "credit";
-    balance += isCredit ? amount : -amount;
+    balanceCents = isCredit ? addCents(balanceCents, amountCents) : subCents(balanceCents, amountCents);
+    const balance = centsToNumber(balanceCents);
     return {
       no: idx + 1,
       date: row.date ? moment(row.date).format("DD-MM-YYYY") : "",

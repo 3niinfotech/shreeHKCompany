@@ -40,6 +40,7 @@ export const INVENTORY_PRIMARY_ACTION_ITEMS = [
 
 /** Remaining items stay inside Actions popover */
 export const INVENTORY_ACTION_ITEMS = [
+  { key: "stoneType", label: "Set Growth Type", variant: "changePrice", icon: Settings },
   { key: "printLabel", label: "Print", variant: "labelA4", icon: Printer },
   { key: "labelA4", label: "Label A4", variant: "labelA4", icon: Printer },
   { key: "label", label: "Label", variant: "label", icon: Tag },

@@ -1,3 +1,4 @@
+const helper = require("../../helper.js");
 const advanceRepository = require("../../repositories/accounting/advancePaymentRepository.js");
 const { logAudit } = require("../auditIntegration.js");
 
@@ -68,44 +69,47 @@ async function saveAdvancePayment(payload, contextCompanyId, auditContext = {}) 
   let finalAmount = numAmount;
   let finalUseAmount = numUseAmount;
 
-  if (isUpdate) {
-    const existingRow = await advanceRepository.getAdvancePaymentByIdAndCompany(id, contextCompanyId);
-    if (!existingRow) {
-      return {
-        status: 404,
-        data: { error: "Advance record not found" },
-      };
+  const txResult = await helper.runInTransaction(async (q) => {
+    if (isUpdate) {
+      const existingRow = await advanceRepository.getAdvancePaymentByIdAndCompany(id, contextCompanyId, q);
+      if (!existingRow) {
+        return {
+          status: 404,
+          data: { error: "Advance record not found" },
+        };
+      }
+      oldValue = existingRow;
+
+      finalAmount =
+        payload.amount !== undefined && payload.amount !== null && payload.amount !== ""
+          ? Number(payload.amount)
+          : Number(existingRow.amount || 0);
+      finalUseAmount =
+        payload.use_amount !== undefined && payload.use_amount !== null && payload.use_amount !== ""
+          ? Number(payload.use_amount)
+          : Number(existingRow.use_amount || 0);
+      computedBalance = Number((finalAmount - finalUseAmount).toFixed(2));
+
+      await advanceRepository.updateAdvancePayment({
+        id,
+        party,
+        date,
+        type,
+        book,
+        cheque,
+        amount: finalAmount,
+        use_amount: finalUseAmount,
+        balance_amount: computedBalance,
+        invoice,
+        assign_date,
+        description,
+        company,
+        user,
+        contextCompanyId,
+      }, q);
+      return { savedId: id };
     }
-    oldValue = existingRow;
 
-    finalAmount =
-      payload.amount !== undefined && payload.amount !== null && payload.amount !== ""
-        ? Number(payload.amount)
-        : Number(existingRow.amount || 0);
-    finalUseAmount =
-      payload.use_amount !== undefined && payload.use_amount !== null && payload.use_amount !== ""
-        ? Number(payload.use_amount)
-        : Number(existingRow.use_amount || 0);
-    computedBalance = Number((finalAmount - finalUseAmount).toFixed(2));
-
-    await advanceRepository.updateAdvancePayment({
-      id,
-      party,
-      date,
-      type,
-      book,
-      cheque,
-      amount: finalAmount,
-      use_amount: finalUseAmount,
-      balance_amount: computedBalance,
-      invoice,
-      assign_date,
-      description,
-      company,
-      user,
-      contextCompanyId,
-    });
-  } else {
     const insertId = await advanceRepository.insertAdvancePayment({
       party,
       date,
@@ -120,8 +124,13 @@ async function saveAdvancePayment(payload, contextCompanyId, auditContext = {}) 
       description,
       company,
       user,
-    });
+    }, q);
     payload.id = insertId;
+    return { savedId: insertId };
+  });
+
+  if (txResult?.status) {
+    return txResult;
   }
 
   const newValue = {
@@ -200,15 +209,23 @@ async function saveAdvancePayment(payload, contextCompanyId, auditContext = {}) 
  * @param {Object} auditContext
  */
 async function deleteAdvancePayment(id, companyId, auditContext = {}, userId = null) {
-  const oldRow = await advanceRepository.getAdvancePaymentFullByIdAndCompany(id, companyId);
-  if (!oldRow) {
-    return {
-      status: 404,
-      data: { error: "Advance record not found" },
-    };
-  }
+  const txResult = await helper.runInTransaction(async (q) => {
+    const oldRow = await advanceRepository.getAdvancePaymentFullByIdAndCompany(id, companyId, q);
+    if (!oldRow) {
+      return {
+        status: 404,
+        data: { error: "Advance record not found" },
+      };
+    }
 
-  await advanceRepository.deleteAdvancePaymentByIdAndCompany(id, companyId, userId);
+    await advanceRepository.deleteAdvancePaymentByIdAndCompany(id, companyId, userId, q);
+    return { oldRow };
+  });
+
+  if (txResult?.status) {
+    return txResult;
+  }
+  const { oldRow } = txResult;
 
   logAudit({
     actionType: "DELETE",

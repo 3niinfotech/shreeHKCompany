@@ -13,7 +13,7 @@ const {
 const sessionRouter = express.Router();
 sessionRouter.use(express.json());
 
-const SECRET_KEY = process.env.JWT_SECRET || "NitechDigitalServices";
+const { JWT_SECRET: SECRET_KEY } = require("../../config/jwt.js");
 
 const issueSessionToken = (claims) => {
   const jti = crypto.randomUUID();

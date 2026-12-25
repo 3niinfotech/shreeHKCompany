@@ -69,9 +69,9 @@ async function getAdvancePaymentsByCompany(companyId, limit = null, offset = 0) 
  * @param {number} id
  * @param {number} companyId
  */
-async function getAdvancePaymentByIdAndCompany(id, companyId) {
+async function getAdvancePaymentByIdAndCompany(id, companyId, qFn = queryAsync) {
   const sql = `SELECT party, date, type, book, cheque, amount, use_amount, balance_amount, invoice, assign_date, description, company, user FROM acc_advance WHERE id = ? AND company = ? AND (deleted = 0 OR deleted IS NULL)`;
-  const rows = await queryAsync(sql, [id, companyId]);
+  const rows = await qFn(sql, [id, companyId]);
   return rows && rows.length > 0 ? rows[0] : null;
 }
 
@@ -80,9 +80,9 @@ async function getAdvancePaymentByIdAndCompany(id, companyId) {
  * @param {number} id
  * @param {number} companyId
  */
-async function getAdvancePaymentFullByIdAndCompany(id, companyId) {
-  const sql = `SELECT * FROM acc_advance WHERE id = ? AND company = ? LIMIT 1`;
-  const rows = await queryAsync(sql, [id, companyId]);
+async function getAdvancePaymentFullByIdAndCompany(id, companyId, qFn = queryAsync) {
+  const sql = `SELECT * FROM acc_advance WHERE id = ? AND company = ? AND (deleted = 0 OR deleted IS NULL) LIMIT 1`;
+  const rows = await qFn(sql, [id, companyId]);
   return rows && rows.length > 0 ? rows[0] : null;
 }
 
@@ -90,12 +90,12 @@ async function getAdvancePaymentFullByIdAndCompany(id, companyId) {
  * Insert a new advance payment record
  * @param {Object} data
  */
-async function insertAdvancePayment({ party, date, type, book, cheque, amount, use_amount, balance_amount, invoice, assign_date, description, company, user }) {
+async function insertAdvancePayment({ party, date, type, book, cheque, amount, use_amount, balance_amount, invoice, assign_date, description, company, user }, qFn = queryAsync) {
   const sql = `INSERT INTO acc_advance 
                (party, date, type, book, cheque, amount, use_amount, balance_amount, invoice, assign_date, description, company, user) 
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
   const params = [party, date, type, book, cheque, amount, use_amount, balance_amount, invoice, assign_date, description, company, user];
-  const result = await queryAsync(sql, params);
+  const result = await qFn(sql, params);
   return result?.insertId;
 }
 
@@ -103,12 +103,12 @@ async function insertAdvancePayment({ party, date, type, book, cheque, amount, u
  * Update an existing advance payment record
  * @param {Object} data
  */
-async function updateAdvancePayment({ id, party, date, type, book, cheque, amount, use_amount, balance_amount, invoice, assign_date, description, company, user, contextCompanyId }) {
+async function updateAdvancePayment({ id, party, date, type, book, cheque, amount, use_amount, balance_amount, invoice, assign_date, description, company, user, contextCompanyId }, qFn = queryAsync) {
   const sql = `UPDATE acc_advance
                SET party = ?, date = ?, type = ?, book = ?, cheque = ?, amount = ?, use_amount = ?, balance_amount = ?, invoice = ?, assign_date = ?, description = ?, company = ?, user = ?
                WHERE id = ? AND company = ?`;
   const params = [party, date, type, book, cheque, amount, use_amount, balance_amount, invoice, assign_date, description, company, user, id, contextCompanyId];
-  return queryAsync(sql, params);
+  return qFn(sql, params);
 }
 
 /**
@@ -116,9 +116,9 @@ async function updateAdvancePayment({ id, party, date, type, book, cheque, amoun
  * @param {number} id
  * @param {number} companyId
  */
-async function deleteAdvancePaymentByIdAndCompany(id, companyId, userId = null) {
+async function deleteAdvancePaymentByIdAndCompany(id, companyId, userId = null, qFn = queryAsync) {
   const sql = `UPDATE acc_advance SET deleted = 1, deleted_at = NOW(), deleted_by = ? WHERE id = ? AND company = ? AND (deleted = 0 OR deleted IS NULL)`;
-  return queryAsync(sql, [userId, id, companyId]);
+  return qFn(sql, [userId, id, companyId]);
 }
 
 /**
@@ -168,7 +168,7 @@ async function getAssignedInvoiceDetails(invoiceId, type = "outward", companyId)
          FROM acc_transaction t
          LEFT JOIN acc_subgroup sg ON t.under_subgroup = sg.id
          LEFT JOIN dai_party p ON (t.party = CAST(p.id AS CHAR) OR t.party = p.name) AND (p.company = ? OR p.company IS NULL)
-         WHERE (t.deleted = 0 OR t.deleted IS NULL) AND t.company = ? AND (t.sale_id = ? OR t.sale_id = ?)
+         WHERE (t.is_deleted = 0 OR t.is_deleted IS NULL) AND (t.deleted = 0 OR t.deleted IS NULL) AND t.company = ? AND (t.sale_id = ? OR t.sale_id = ?)
          ORDER BY t.date ASC, t.id ASC`,
         [companyId, companyId, header.id, String(header.id)]
       );
@@ -215,7 +215,7 @@ async function getAssignedInvoiceDetails(invoiceId, type = "outward", companyId)
          FROM acc_transaction t
          LEFT JOIN acc_subgroup sg ON t.under_subgroup = sg.id
          LEFT JOIN dai_party p ON (t.party = CAST(p.id AS CHAR) OR t.party = p.name) AND (p.company = ? OR p.company IS NULL)
-         WHERE (t.deleted = 0 OR t.deleted IS NULL) AND t.company = ? AND (t.purchase_id = ? OR t.purchase_id = ?)
+         WHERE (t.is_deleted = 0 OR t.is_deleted IS NULL) AND (t.deleted = 0 OR t.deleted IS NULL) AND t.company = ? AND (t.purchase_id = ? OR t.purchase_id = ?)
          ORDER BY t.date ASC, t.id ASC`,
         [companyId, companyId, header.id, String(header.id)]
       );

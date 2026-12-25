@@ -1,6 +1,62 @@
 const helper = require("../../helper.js");
 const productHelper = require("../../productHelper.js");
 const { logAudit } = require("../../services/auditIntegration.js");
+const stockPostingService = require("../../services/accounting/stockPostingService.js");
+const { toCents, addCents, subCents, centsToNumber } = require("../../utils/moneyMath.js");
+
+async function isBoxSumOfSinglesEnabled(companyId) {
+  const cid = Number(companyId);
+  if (!cid) return false;
+  const rows = await helper.query(
+    `SELECT accounting_perpetual_enabled, box_cost_mode FROM acc_company_settings WHERE company_id = ? LIMIT 1`,
+    [cid]
+  );
+  if (!rows.length) return false;
+  return Boolean(Number(rows[0].accounting_perpetual_enabled)) && String(rows[0].box_cost_mode || "NONE") === "SUM_OF_SINGLES";
+}
+
+function computeContainerUnitCostFromSingles(stones) {
+  let totalCostCents = 0n;
+  let totalCtScaled = 0n;
+  for (const s of stones || []) {
+    const ctScaled = BigInt(Math.round(Number(s.polish_carat || s.onhand_carat || 0) * 1000));
+    const uCostScaled = BigInt(Math.round(Number(s.cost || s.purchase_price || 0) * 100));
+    totalCostCents = addCents(totalCostCents, (ctScaled * uCostScaled + 500n) / 1000n);
+    totalCtScaled += ctScaled;
+  }
+  if (totalCtScaled <= 0n || totalCostCents <= 0n) return 0;
+  return Number(((Number(totalCostCents) * 10) / Number(totalCtScaled)).toFixed(4));
+}
+
+async function computeContainerUnitCostByIds(ids, companyId) {
+  const cleanIds = (ids || []).map(Number).filter((n) => Number.isFinite(n) && n > 0);
+  if (!cleanIds.length) return 0;
+  const rows = await helper.query(
+    `SELECT id, polish_carat, onhand_carat, cost, purchase_price FROM dai_product WHERE id IN (?) AND company = ? AND (deleted = 0 OR deleted IS NULL)`,
+    [cleanIds, Number(companyId)]
+  );
+  return computeContainerUnitCostFromSingles(rows);
+}
+
+function allocateSplitCosts({ parentCarat, parentUnitCost, childCarats }) {
+  const pCtScaled = BigInt(Math.round(Number(parentCarat || 0) * 1000));
+  const pCostScaled = BigInt(Math.round(Number(parentUnitCost || 0) * 100));
+  const parentTotalCents = (pCtScaled * pCostScaled + 500n) / 1000n;
+  const childScaled = (childCarats || []).map((c) => BigInt(Math.round(Number(c || 0) * 1000)));
+  const sumChildCt = childScaled.reduce((s, c) => s + c, 0n);
+  if (parentTotalCents <= 0n || sumChildCt <= 0n) {
+    return childScaled.map(() => ({ total_cost: 0, unit_cost: 0 }));
+  }
+  let usedCents = 0n;
+  return childScaled.map((cCt, i) => {
+    const cTotalCents = i === childScaled.length - 1
+      ? subCents(parentTotalCents, usedCents)
+      : (parentTotalCents * cCt) / sumChildCt;
+    usedCents += cTotalCents;
+    const unitCost = cCt > 0n ? Number(((Number(cTotalCents) * 10) / Number(cCt)).toFixed(4)) : 0;
+    return { total_cost: centsToNumber(cTotalCents), unit_cost: unitCost };
+  });
+}
 
 async function addHistoryAudited(history, moduleName = "Box/Parcel") {
   await helper.addHistory(history);
@@ -131,11 +187,19 @@ async function attachStonesToContainer({ stones, container, containerField, acti
       : (newCarat > 0 ? Number((newAmount / newCarat).toFixed(2)) : 0);
   const finalAmount = Number(container.price) > 0 ? Number((newCarat * newPrice).toFixed(2)) : newAmount;
   const productsField = container.group_type === "parcel" ? "parcel_products" : "box_products";
-
-  await helper.query(
-    `UPDATE dai_product SET polish_pcs = ?, polish_carat = ?, onhand_pcs = ?, onhand_carat = ?, amount = ?, price = ?, child_count = ?, ${productsField} = ? WHERE id = ? AND company = ? AND (deleted = 0 OR deleted IS NULL)`,
-    [newPcs, newCarat, newPcs, newCarat, finalAmount, newPrice, productList.length, productList.join(","), container.id, containerCompany],
-  );
+  const sumCostOn = await isBoxSumOfSinglesEnabled(containerCompany);
+  if (sumCostOn) {
+    const mergedUnitCost = await computeContainerUnitCostByIds(productList, containerCompany);
+    await helper.query(
+      `UPDATE dai_product SET polish_pcs = ?, polish_carat = ?, onhand_pcs = ?, onhand_carat = ?, amount = ?, price = ?, cost = ?, child_count = ?, ${productsField} = ? WHERE id = ? AND company = ? AND (deleted = 0 OR deleted IS NULL)`,
+      [newPcs, newCarat, newPcs, newCarat, finalAmount, newPrice, mergedUnitCost, productList.length, productList.join(","), container.id, containerCompany],
+    );
+  } else {
+    await helper.query(
+      `UPDATE dai_product SET polish_pcs = ?, polish_carat = ?, onhand_pcs = ?, onhand_carat = ?, amount = ?, price = ?, child_count = ?, ${productsField} = ? WHERE id = ? AND company = ? AND (deleted = 0 OR deleted IS NULL)`,
+      [newPcs, newCarat, newPcs, newCarat, finalAmount, newPrice, productList.length, productList.join(","), container.id, containerCompany],
+    );
+  }
 
   const stoneSkus = stones.map((s) => s.sku).filter(Boolean);
   await addHistoryAudited({
@@ -162,15 +226,20 @@ async function createContainerFromStones(stones, { groupType, sku, category, rem
   const productsField = groupType === "parcel" ? "parcel_products" : "box_products";
   const stoneIds = stones.map((s) => s.id);
 
+  const resolvedCid = helper.resolveCompanyId(companyId);
+  const sumCostOn = await isBoxSumOfSinglesEnabled(resolvedCid);
+  const containerUnitCost = sumCostOn ? computeContainerUnitCostFromSingles(stones) : undefined;
+
   const row = {
     sku: sku || `${groupType.toUpperCase()}-${Date.now()}`,
     date: now,
-    company: helper.resolveCompanyId(companyId),
+    company: resolvedCid,
     user: userId || helper.DEFAULT_USER_ID,
     polish_pcs: groupType === "parcel" ? 0 : totals.pcs,
     polish_carat: totals.carat,
     price: avgPrice,
     amount: totals.amount,
+    ...(sumCostOn ? { cost: containerUnitCost } : {}),
     group_type: groupType,
     visibility: 1,
     child_count: stones.length,
@@ -791,11 +860,20 @@ async function unboxStonesFromContainer({ containerId, stoneIds }, userContext =
   const newCarat = Math.max(0, Number((Number(container.polish_carat || 0) - deductCarat).toFixed(3)));
   const newAmount = Math.max(0, Number((Number(container.amount || 0) - deductAmount).toFixed(2)));
   const newPrice = newCarat > 0 ? Number((newAmount / newCarat).toFixed(2)) : container.price;
+  const sumCostOn = await isBoxSumOfSinglesEnabled(effectiveCompanyId);
 
-  await helper.query(
-    `UPDATE dai_product SET polish_pcs = ?, polish_carat = ?, onhand_pcs = ?, onhand_carat = ?, amount = ?, price = ?, child_count = ?, ${productsField} = ? WHERE id = ? AND company = ? AND (deleted = 0 OR deleted IS NULL)`,
-    [newPcs, newCarat, newPcs, newCarat, newAmount, newPrice, updatedProductList.length, updatedProductList.join(","), cid, effectiveCompanyId]
-  );
+  if (sumCostOn) {
+    const remainingUnitCost = await computeContainerUnitCostByIds(updatedProductList, effectiveCompanyId);
+    await helper.query(
+      `UPDATE dai_product SET polish_pcs = ?, polish_carat = ?, onhand_pcs = ?, onhand_carat = ?, amount = ?, price = ?, cost = ?, child_count = ?, ${productsField} = ? WHERE id = ? AND company = ? AND (deleted = 0 OR deleted IS NULL)`,
+      [newPcs, newCarat, newPcs, newCarat, newAmount, newPrice, remainingUnitCost, updatedProductList.length, updatedProductList.join(","), cid, effectiveCompanyId]
+    );
+  } else {
+    await helper.query(
+      `UPDATE dai_product SET polish_pcs = ?, polish_carat = ?, onhand_pcs = ?, onhand_carat = ?, amount = ?, price = ?, child_count = ?, ${productsField} = ? WHERE id = ? AND company = ? AND (deleted = 0 OR deleted IS NULL)`,
+      [newPcs, newCarat, newPcs, newCarat, newAmount, newPrice, updatedProductList.length, updatedProductList.join(","), cid, effectiveCompanyId]
+    );
+  }
 
   await addHistoryAudited({
     product_id: container.id,
@@ -861,6 +939,15 @@ async function separateContainerStones({ containerId, records }, userContext = {
   const createdStones = [];
   let totalSepAmount = 0;
 
+  const perpOn = await stockPostingService.isPerpetualEnabled(companyId).catch(() => false);
+  const splitAlloc = perpOn
+    ? allocateSplitCosts({
+        parentCarat: container.polish_carat || container.onhand_carat || 0,
+        parentUnitCost: Number(container.cost || container.purchase_price || 0),
+        childCarats: rows.map((r) => Number(r.polish_carat || 0)),
+      })
+    : null;
+
   for (let idx = 0; idx < rows.length; idx++) {
     const row = rows[idx];
     const pcs = Number(row.polish_pcs || 1);
@@ -883,7 +970,7 @@ async function separateContainerStones({ containerId, records }, userContext = {
       onhand_carat: carat,
       price,
       amount,
-      cost: Number(row.cost || container.cost || 0),
+      cost: splitAlloc ? splitAlloc[idx].unit_cost : Number(row.cost || container.cost || 0),
       group_type: row.group_type || (pcs > 1 ? "box" : (pcs === 0 ? "parcel" : "single")),
       visibility: 1,
       parent_id: container.id,
@@ -1073,6 +1160,7 @@ module.exports = {
   getContainerChildren,
   unboxStonesFromContainer,
   separateContainerStones,
+  allocateSplitCosts,
   transferBetweenContainers,
 };
 

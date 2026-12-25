@@ -9,9 +9,9 @@ CurrencyRate.use(express.json());
 CurrencyRate.get("/currency-rate/get", authenticateToken, (req, res) => {
     const companyId = buildUserContext(req).companyId;
     if (!companyId || companyId <= 0) {
-        return res.status(200).json({
-            message: "CurrencyRate Successfully Retrieved",
-            Data: [],
+        return res.status(403).json({
+            status: false,
+            message: "Valid tenant company context is required",
         });
     }
 
@@ -30,7 +30,10 @@ CurrencyRate.get("/currency-rate/get", authenticateToken, (req, res) => {
 });
 
 CurrencyRate.post("/currency-rate", authenticateToken, async (req, res) => {
-    const companyId = buildUserContext(req).companyId || 1;
+    const companyId = buildUserContext(req).companyId;
+    if (!companyId || companyId <= 0) {
+        return res.status(403).json({ status: false, message: "Valid tenant company context is required" });
+    }
     const { currency, USD, HKD } = req.body || {};
     const safeCurrency = String(currency || "").trim();
     const numUSD = Number(USD);

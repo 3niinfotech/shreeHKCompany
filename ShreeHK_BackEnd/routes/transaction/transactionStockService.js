@@ -2,6 +2,7 @@ const helper = require("../../helper.js");
 const productHelper = require("../../productHelper.js");
 const moment = require("moment");
 const stockMovement = require("../../services/stockMovementService.js");
+const stockPostingService = require("../../services/accounting/stockPostingService.js");
 const { resolveListCompanyIds } = require("../../tenantHelper.js");
 
 const { query, insertString, getIncrementEntry, addHistory, addUserTrack, DEFAULT_COMPANY_ID } = helper;
@@ -1250,6 +1251,14 @@ async function returnInwardMemo(post, userContext = {}) {
       "UPDATE dai_inward SET return_products=?, products=? WHERE id = ?",
       [[...new Set(returnProducts)].join(","), updateProduct.join(","), post.id]
     );
+
+    await stockPostingService.postInwardReturn(q, {
+      inwardId: post.id,
+      returnedProductIds: products,
+      returnDate: post.return_date || post.date || null,
+      companyId,
+      userId: userContext.userId || null,
+    });
   });
 
   for (const a of pendingAudits) {
@@ -1657,6 +1666,16 @@ async function returnOutwardMemo(post, userContext = {}) {
       [mp.join(","), returnProduct.join(","), remainingFinalAmount, dueAmount, post.id]
     );
   }
+
+  await helper.runInTransaction(async (q) => {
+    await stockPostingService.postOutwardReturn(q, {
+      outwardId: post.id,
+      returnedProductIds: [...returnedProductIds],
+      returnDate: post.return_date || post.date || null,
+      companyId,
+      userId: userContext.userId || null,
+    });
+  });
   return { ok: true, message: isSaleVoucher ? "Sale return completed" : "Out memo return completed" };
 }
 
@@ -2146,6 +2165,13 @@ async function outwardMemoToSale(post, userContext = {}) {
       console.error("outwardMemoToSale audit:", auditErr);
     }
 
+    await stockPostingService.postOutward(q, {
+      outwardId: newOutwardId,
+      companyId,
+      userId,
+      mode: "create",
+    });
+
     return { ok: true, message: "Memo converted to sale", id: newOutwardId };
   });
 }
@@ -2274,6 +2300,13 @@ async function inwardMemoToPurchase(post, userContext = {}) {
       console.error("inwardMemoToPurchase audit:", auditErr);
     }
 
+    await stockPostingService.postInward(q, {
+      inwardId: newId,
+      companyId,
+      userId,
+      mode: "create",
+    });
+
     return { ok: true, message: "Memo converted to purchase", id: newId };
   });
 }
@@ -2350,7 +2383,7 @@ async function deleteInwardStock(id) {
   // 1. Check if any accounting payments / transactions exist for this inward
   const companyId = inData.company || DEFAULT_COMPANY_ID;
   const paymentRows = await query(
-    `SELECT id FROM acc_transaction WHERE purchase_id = ? AND company = ? AND (deleted = 0 OR deleted IS NULL) LIMIT 1`,
+    `SELECT id FROM acc_transaction WHERE purchase_id = ? AND company = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (deleted = 0 OR deleted IS NULL) LIMIT 1`,
     [String(id), companyId]
   );
   const hasPaidAmount = Number(inData.paid_amount || 0) > 0;
@@ -2393,6 +2426,12 @@ async function deleteInwardStock(id) {
 
   // 3. Atomically delete unreferenced inward stock inside transaction
   return helper.runInTransaction(async (q) => {
+    await stockPostingService.reverseStockPosting(q, {
+      sourceTable: "dai_inward",
+      sourceId: id,
+      companyId: inData.company,
+      userId: null,
+    });
     for (const pid of allProductIds) {
       await q("DELETE FROM dai_product_value WHERE product_id = ?", [pid]);
       await q("DELETE FROM dai_history WHERE product_id = ?", [pid]);
@@ -2517,6 +2556,13 @@ async function deleteGia(id, companyId = null, options = {}) {
       }
     }
 
+    await stockPostingService.reverseStockPosting(q, {
+      sourceTable: "dai_outward",
+      sourceId: id,
+      companyId: oData.company,
+      userId: options?.userId || null,
+    });
+
     try {
       await q("DELETE FROM dai_outward_item WHERE outward_id = ?", [id]);
     } catch (_) {}
@@ -2572,11 +2618,11 @@ async function deleteOutwardStock(id, options = {}) {
 
       const payRows = targetCompany
         ? await q(
-            "SELECT id FROM acc_transaction WHERE sale_id = ? AND company = ? AND type = 'cr' AND (deleted = 0 OR deleted IS NULL) LIMIT 1",
+            "SELECT id FROM acc_transaction WHERE sale_id = ? AND company = ? AND type = 'cr' AND (is_deleted = 0 OR is_deleted IS NULL) AND (deleted = 0 OR deleted IS NULL) LIMIT 1",
             [String(id), targetCompany]
           )
         : await q(
-            "SELECT id FROM acc_transaction WHERE sale_id = ? AND type = 'cr' AND (deleted = 0 OR deleted IS NULL) LIMIT 1",
+            "SELECT id FROM acc_transaction WHERE sale_id = ? AND type = 'cr' AND (is_deleted = 0 OR is_deleted IS NULL) AND (deleted = 0 OR deleted IS NULL) LIMIT 1",
             [String(id)]
           );
       hasPaymentRows = payRows.length > 0;
@@ -2723,6 +2769,13 @@ async function deleteOutwardStock(id, options = {}) {
         }
       }
     }
+
+    await stockPostingService.reverseStockPosting(q, {
+      sourceTable: "dai_outward",
+      sourceId: id,
+      companyId: oData.company,
+      userId: options?.userId || null,
+    });
 
     try {
       await q("DELETE FROM dai_outward_item WHERE outward_id = ?", [id]);

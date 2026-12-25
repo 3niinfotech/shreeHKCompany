@@ -61,6 +61,10 @@ transactionStockRouter.post("/transaction/gia/return", authenticateToken, async 
 
 transactionStockRouter.post("/transaction/inward-stock/return", authenticateToken, async (req, res) => {
   try {
+    const retDate = String(req.body?.return_date || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(retDate)) {
+      return res.status(400).json({ status: false, message: "return_date (YYYY-MM-DD) is required" });
+    }
     const result = await stockService.returnInwardMemo(req.body, buildUserContext(req));
     return res.status(200).json({ status: result.ok, message: result.message });
   } catch (error) {
@@ -99,6 +103,10 @@ transactionStockRouter.post("/transaction/inward-stock/memo-to-purchase", authen
 
 transactionStockRouter.post("/transaction/outward-stock/return", authenticateToken, async (req, res) => {
   try {
+    const retDate = String(req.body?.return_date || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(retDate)) {
+      return res.status(400).json({ status: false, message: "return_date (YYYY-MM-DD) is required" });
+    }
     const result = await stockService.returnOutwardMemo(req.body, buildUserContext(req));
     return res.status(200).json({ status: result.ok, message: result.message });
   } catch (error) {

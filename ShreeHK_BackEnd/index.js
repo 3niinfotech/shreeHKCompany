@@ -36,6 +36,8 @@ const dashboardRouter = require("./routes/dashboard/dashboardRoutes.js");
 const quickNotesRouter = require("./routes/dashboard/quickNotesRoutes.js");
 const attributeRouter = require("./routes/master/attributeRoutes.js");
 const accGroupRouter = require("./routes/accounting/accGroupRoutes.js");
+const voucherRouter = require("./routes/accounting/voucherRoutes.js");
+const accountingReportRouter = require("./routes/accounting/accountingReportRoutes.js");
 const accSubgroupRouter = require("./routes/accounting/accSubgroupRoutes.js");
 const portalRouter = require("./routes/portal/portalRoutes.js");
 const integrationRouter = require("./routes/integration/integrationRoutes.js");
@@ -152,6 +154,8 @@ app.use("/", MyBalanceBook);
 app.use("/", CurrencyRate);
 app.use("/", Roll);
 app.use("/", Transaction);
+app.use("/", voucherRouter);
+app.use("/", accountingReportRouter);
 app.use("/", PartyWiseTransaction);
 app.use("/", MyProfile);
 app.use("/", BulkRouter);
@@ -251,5 +255,6 @@ app.listen(PORT, async () => {
   } catch (e) {
     console.error("lab return balance repair failed:", e.message);
   }
+  require("./services/accounting/dbBackupService.js").startDailyBackupSchedule();
   console.log(`Server is running on port ${PORT}`);
 });

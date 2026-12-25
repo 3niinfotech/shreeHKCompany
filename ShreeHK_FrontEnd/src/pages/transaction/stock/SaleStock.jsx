@@ -19,13 +19,14 @@ const SaleStock = () => (
     ]}
     actions={{
       showReturn: true,
-      returnBtnText: 'Sale Return',
+      returnBtnText: 'Sale',
       returnVariant: 'sale',
       returnEndpoint: ENDPOINTS.transactionStock.outward.return,
       showPrint: true,
       showDelete: true,
       showEdit: true,
       showToExport: true,
+      toExportBtnText: 'Export',
       toExportEndpoint: ENDPOINTS.transactionStock.outward.toExport,
       printType: 'sale',
       typeWidth: 80,

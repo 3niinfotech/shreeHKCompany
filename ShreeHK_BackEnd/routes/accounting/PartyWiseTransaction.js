@@ -169,7 +169,7 @@ PartyWiseTransaction.delete('/partywisetransaction/delete', authenticateToken, a
 
             // 3. Accounting transactions check
             const txn = await q(
-                "SELECT id FROM acc_transaction WHERE (party = ? OR other_party = ? OR party = ? OR other_party = ?) AND company = ? AND (deleted = 0 OR deleted IS NULL) LIMIT 1",
+                "SELECT id FROM acc_transaction WHERE (party = ? OR other_party = ? OR party = ? OR other_party = ?) AND company = ? AND (is_deleted = 0 OR is_deleted IS NULL) AND (deleted = 0 OR deleted IS NULL) LIMIT 1",
                 [String(id), String(id), deletedData.name || "", deletedData.name || "", companyId]
             );
             if (txn.length > 0) {

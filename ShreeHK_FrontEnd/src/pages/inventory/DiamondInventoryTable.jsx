@@ -1934,6 +1934,18 @@ const DiamondInventoryTable = () => {
     } else if (key === "changePrice") {
       const ok = await submitChangePrice(selectedRowKeys, values);
       if (!ok) return;
+    } else if (key === "stoneType") {
+      try {
+        await api.post(ENDPOINTS.product.bulkStoneType, {
+          productIds: selectedRowKeys,
+          stone_type: values?.stone_type || null,
+        });
+        toastSuccess(`Updated growth type for ${selectedRowKeys.length} packet(s)`);
+        refetchTable?.();
+      } catch (err) {
+        toastError(err?.response?.data?.message || "Failed to update growth type");
+        return;
+      }
     } else if (key === "labelA4") {
       const diaPair = resolveDiaPair({ appliedFilters });
       const ok = await printLabelA4(selectedRowKeys, values, { diaPair });

@@ -1,12 +1,35 @@
 import React, { useMemo, useState, useRef, useCallback, useEffect } from 'react';
-import { Select, DatePicker, Typography, Button, Tag } from 'antd';
+import { Select, DatePicker, Typography, Button, Tag, Layout, Menu, Drawer, Grid } from 'antd';
+import { useSearchParams } from 'react-router-dom';
 import SkeletonAwareTable from '../../components/common/skeleton/SkeletonAwareTable';
+import DoubleEntryVoucherPanel from './DoubleEntryVoucherPanel';
+import LedgerBalancesPanel from './LedgerBalancesPanel';
+import TrialBalancePanel from './TrialBalancePanel';
+import GroupSummaryPanel from './GroupSummaryPanel';
+import ProfitLossPanel from './ProfitLossPanel';
+import BalanceSheetPanel from './BalanceSheetPanel';
+import PartyLedgerPanel from './PartyLedgerPanel';
+import DayBookPanel from './DayBookPanel';
+import CashBankBookPanel from './CashBankBookPanel';
+import AgeingReportPanel from './AgeingReportPanel';
+import PeriodLockAndCashClosingPanel from './PeriodLockAndCashClosingPanel';
+import PhaseNOReportsPanel from './PhaseNOReportsPanel';
+import CurrencyAndRevalPanel from './CurrencyAndRevalPanel';
+import DiamondReportsPanel from './DiamondReportsPanel';
+import PhasePQPanel from './PhasePQPanel';
+import StockValuationPanel from './StockValuationPanel';
+import GstMasterPanel from './GstMasterPanel';
+import PhaseJ3R1Panel from './PhaseJ3R1Panel';
+import PhaseR3Panel from './PhaseR3Panel';
+import PostingSettingsAndLogsPanel from './PostingSettingsAndLogsPanel';
+import useAuthUser from '../../hooks/useAuthUser';
 import {
     BookOutlined,
     TeamOutlined,
     CalendarOutlined,
     ReloadOutlined,
     BankOutlined,
+    MenuOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useFetchApi, usePostApiRequest } from '../../api/ApiFunction';
@@ -18,11 +41,17 @@ import { toastSuccess, toastWarning, toastError } from '../../utils/toastNotify'
 import styles from '../../assets/scss/pages/accountings/transaction.module.scss';
 import useTableBodyScrollHeight from '../../hooks/useTableBodyScrollHeight';
 import useBranchCompanies from '../../hooks/useBranchCompanies';
+import { hiddenFeatures } from './hiddenFeatures';
 
 const { Option } = Select;
 const { Text } = Typography;
 
 const Transaction = () => {
+    const authUser = useAuthUser();
+    const perms = authUser?.permissions || [];
+    const canViewVouchers = authUser?.isSuperAdmin || perms.includes('all') || perms.includes('accounting.vouchers_view') || perms.includes('accounting.vouchers_write') || perms.includes('accounting.transactions');
+    const canWriteVouchers = authUser?.isSuperAdmin || perms.includes('all') || perms.includes('accounting.vouchers_write');
+    const canViewReports = authUser?.isSuperAdmin || perms.includes('all') || perms.includes('accounting.reports_view') || perms.includes('accounting.transactions') || perms.includes('accounting.party_report');
     const [filterCompanyId, setFilterCompanyId] = useState('');
     const [selectedBook, setSelectedBook] = useState('');
     const [party, setParty] = useState('');
@@ -233,8 +262,14 @@ const Transaction = () => {
         { hasPagination: false }
     );
 
-    return (
-        <div className={styles.pageContainer}>
+    const [searchParams, setSearchParams] = useSearchParams();
+    const screens = Grid.useBreakpoint();
+    const isNarrow = screens.md === false;
+    const [siderCollapsed, setSiderCollapsed] = useState(false);
+    const [drawerOpen, setDrawerOpen] = useState(false);
+
+    const ledgerContent = (
+        <div className={styles.ledgerTabPane}>
             <AdvancedFilterPanel
                 title="Filter Transactions"
                 subtitle=""
@@ -358,6 +393,165 @@ const Transaction = () => {
                     />
                 </div>
             </div>
+        </div>
+    );
+
+    const tabGroups = [
+        {
+            key: 'grp-ledger-masters',
+            label: 'Ledger and Masters',
+            items: [
+                { key: 'ledger', label: 'Transaction Ledger', render: () => ledgerContent },
+                ...(canViewVouchers ? [{ key: 'balances', label: 'Ledger Balances', render: () => <LedgerBalancesPanel /> }] : []),
+                ...(canViewReports ? [
+                    { key: 'currency-fx', label: 'Currency & FX', render: () => <CurrencyAndRevalPanel /> },
+                    { key: 'gst-hsn', label: 'GST & HSN', render: () => <GstMasterPanel /> },
+                ] : []),
+            ],
+        },
+        {
+            key: 'grp-vouchers',
+            label: 'Vouchers',
+            items: canViewVouchers ? [
+                { key: 'vouchers', label: 'Double-Entry Vouchers', render: () => <DoubleEntryVoucherPanel /> },
+            ] : [],
+        },
+        {
+            key: 'grp-books',
+            label: 'Books',
+            items: canViewReports ? [
+                { key: 'party-ledger', label: 'Party Ledger', render: () => <PartyLedgerPanel /> },
+                { key: 'day-book', label: 'Day Book', render: () => <DayBookPanel /> },
+                { key: 'cash-bank-book', label: 'Cash & Bank Book', render: () => <CashBankBookPanel /> },
+                { key: 'group-summary', label: 'Group Summary', render: () => <GroupSummaryPanel /> },
+            ] : [],
+        },
+        {
+            key: 'grp-reports',
+            label: 'Reports',
+            items: canViewReports ? [
+                { key: 'trial-balance', label: 'Trial Balance', render: () => <TrialBalancePanel /> },
+                { key: 'profit-loss', label: 'Profit & Loss', render: () => <ProfitLossPanel /> },
+                { key: 'balance-sheet', label: 'Balance Sheet', render: () => <BalanceSheetPanel /> },
+                { key: 'ageing', label: 'Ageing Report', render: () => <AgeingReportPanel /> },
+                { key: 'more-reports', label: 'More Reports', render: () => <PhaseNOReportsPanel /> },
+                { key: 'diamond-reports', label: 'Diamond Reports', render: () => <DiamondReportsPanel /> },
+                { key: 'stock-valuation', label: 'Stock Valuation', render: () => <StockValuationPanel /> },
+                { key: 'j3-r1', label: 'Dashboard & Costing', render: () => <PhaseJ3R1Panel /> },
+                { key: 'phase-r3', label: 'Assets, Budget & Consolidation', render: () => <PhaseR3Panel /> },
+            ] : [],
+        },
+        {
+            key: 'grp-utilities',
+            label: 'Utilities',
+            items: canWriteVouchers ? [
+                { key: 'period-lock-closing', label: 'Period Lock & Cash Closing', render: () => <PeriodLockAndCashClosingPanel /> },
+                { key: 'banking-approvals', label: 'Cheques, Recon & Approvals', render: () => <PhasePQPanel /> },
+                { key: 'posting-logs', label: 'Stock Posting', render: () => <PostingSettingsAndLogsPanel /> },
+            ] : [],
+        },
+    ];
+
+    const visibleGroups = tabGroups
+        .map((grp) => ({
+            ...grp,
+            items: grp.items.filter((item) => !hiddenFeatures.includes(item.key)),
+        }))
+        .filter((grp) => grp.items.length > 0);
+
+    const flatTabs = visibleGroups.flatMap((grp) => grp.items);
+    const urlTab = searchParams.get('tab');
+    const activeItem = flatTabs.find((t) => t.key === urlTab) || flatTabs[0];
+    const activeTab = activeItem?.key || 'ledger';
+
+    const selectTab = (key) => {
+        setSearchParams({ tab: key }, { replace: true });
+        setDrawerOpen(false);
+    };
+
+    const menuItems = visibleGroups.map((grp) => ({
+        key: grp.key,
+        type: 'group',
+        label: grp.label,
+        children: grp.items.map((item) => ({
+            key: item.key,
+            label: item.label,
+        })),
+    }));
+
+    return (
+        <div className={styles.pageContainer}>
+            <Layout style={{ flex: 1, minHeight: 0, height: '100%', background: 'transparent' }}>
+                {!isNarrow && (
+                    <Layout.Sider
+                        width={224}
+                        collapsedWidth={0}
+                        collapsible
+                        collapsed={siderCollapsed}
+                        onCollapse={setSiderCollapsed}
+                        theme="light"
+                        style={{
+                            borderRight: '1px solid var(--color-border, #e5e7eb)',
+                            overflowY: 'auto',
+                            height: '100%',
+                        }}
+                    >
+                        <Menu
+                            mode="inline"
+                            selectedKeys={[activeTab]}
+                            items={menuItems}
+                            onClick={({ key }) => selectTab(key)}
+                            style={{ borderInlineEnd: 0, fontSize: 13 }}
+                        />
+                    </Layout.Sider>
+                )}
+
+                <Layout.Content
+                    style={{
+                        flex: 1,
+                        minWidth: 0,
+                        minHeight: 0,
+                        height: '100%',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        overflow: 'hidden',
+                    }}
+                >
+                    {isNarrow && (
+                        <div style={{ padding: '6px 8px', borderBottom: '1px solid var(--color-border, #e5e7eb)', flexShrink: 0 }}>
+                            <Button size="small" icon={<MenuOutlined />} onClick={() => setDrawerOpen(true)}>
+                                {activeItem?.label || 'Transaction Ledger'}
+                            </Button>
+                            <Drawer
+                                title="Accounting Sections"
+                                placement="left"
+                                open={drawerOpen}
+                                onClose={() => setDrawerOpen(false)}
+                                width={260}
+                                styles={{ body: { padding: 0 } }}
+                            >
+                                <Menu
+                                    mode="inline"
+                                    selectedKeys={[activeTab]}
+                                    items={menuItems}
+                                    onClick={({ key }) => selectTab(key)}
+                                    style={{ borderInlineEnd: 0, fontSize: 13 }}
+                                />
+                            </Drawer>
+                        </div>
+                    )}
+
+                    <div
+                        style={
+                            activeTab === 'ledger'
+                                ? { flex: 1, minHeight: 0, height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }
+                                : { flex: 1, minHeight: 0, height: '100%', overflowY: 'auto', padding: 10 }
+                        }
+                    >
+                        {activeItem?.render()}
+                    </div>
+                </Layout.Content>
+            </Layout>
         </div>
     );
 };

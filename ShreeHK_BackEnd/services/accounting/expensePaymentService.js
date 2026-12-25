@@ -1,3 +1,4 @@
+const helper = require("../../helper.js");
 const expenseRepository = require("../../repositories/accounting/expensePaymentRepository.js");
 const { logAudit } = require("../auditIntegration.js");
 
@@ -48,29 +49,31 @@ async function saveExpensePayment(payload, companyId, auditContext = {}) {
 
   let oldValue = null;
 
-  if (isUpdate) {
-    const existingRow = await expenseRepository.getExpensePaymentByIdAndCompany(id, companyId);
-    if (!existingRow) {
-      return {
-        status: 404,
-        data: { error: "Expense record not found or access denied" },
-      };
-    }
-    oldValue = existingRow;
+  const txResult = await helper.runInTransaction(async (q) => {
+    if (isUpdate) {
+      const existingRow = await expenseRepository.getExpensePaymentByIdAndCompany(id, companyId, q);
+      if (!existingRow) {
+        return {
+          notFound: true,
+        };
+      }
+      oldValue = existingRow;
 
-    await expenseRepository.updateExpensePayment({
-      id,
-      party,
-      other_party,
-      date,
-      type,
-      book,
-      cheque,
-      amount,
-      description,
-      companyId,
-    });
-  } else {
+      await expenseRepository.updateExpensePayment({
+        id,
+        party,
+        other_party,
+        date,
+        type,
+        book,
+        cheque,
+        amount,
+        description,
+        companyId,
+      }, q);
+      return { savedId: id };
+    }
+
     const insertId = await expenseRepository.insertExpensePayment({
       party,
       other_party,
@@ -81,11 +84,19 @@ async function saveExpensePayment(payload, companyId, auditContext = {}) {
       amount,
       description,
       companyId,
-    });
+    }, q);
     payload.id = insertId;
+    return { savedId: insertId };
+  });
+
+  if (txResult?.notFound) {
+    return {
+      status: 404,
+      data: { error: "Expense record not found or access denied" },
+    };
   }
 
-  const savedId = isUpdate ? id : payload.id;
+  const savedId = txResult.savedId;
 
   logAudit({
     actionType: isUpdate ? "UPDATE" : "CREATE",
@@ -134,24 +145,29 @@ async function saveExpensePayment(payload, companyId, auditContext = {}) {
  * @param {Object} auditContext
  */
 async function deleteExpensePayment(id, companyId, auditContext = {}, userId = null) {
-  const oldRow = await expenseRepository.getExpensePaymentFullByIdAndCompany(id, companyId);
-  if (!oldRow) {
-    return {
-      status: 404,
-      data: { error: "Expense record not found" },
-    };
-  }
+  const txResult = await helper.runInTransaction(async (q) => {
+    const oldRow = await expenseRepository.getExpensePaymentFullByIdAndCompany(id, companyId, q);
+    if (!oldRow) {
+      return { status: 404, data: { error: "Expense record not found" } };
+    }
 
-  const hasSaleId = oldRow.sale_id != null && String(oldRow.sale_id).trim() !== "" && String(oldRow.sale_id).trim() !== "0";
-  const hasPurchaseId = oldRow.purchase_id != null && String(oldRow.purchase_id).trim() !== "" && String(oldRow.purchase_id).trim() !== "0";
-  if (hasSaleId || hasPurchaseId) {
-    return {
-      status: 400,
-      data: { error: "This payment belongs to an invoice installment; remove it from Outstanding" },
-    };
-  }
+    const hasSaleId = oldRow.sale_id != null && String(oldRow.sale_id).trim() !== "" && String(oldRow.sale_id).trim() !== "0";
+    const hasPurchaseId = oldRow.purchase_id != null && String(oldRow.purchase_id).trim() !== "" && String(oldRow.purchase_id).trim() !== "0";
+    if (hasSaleId || hasPurchaseId) {
+      return {
+        status: 400,
+        data: { error: "This payment belongs to an invoice installment; remove it from Outstanding" },
+      };
+    }
 
-  await expenseRepository.deleteExpensePaymentByIdAndCompany(id, companyId, userId);
+    await expenseRepository.deleteExpensePaymentByIdAndCompany(id, companyId, userId, q);
+    return { oldRow };
+  });
+
+  if (txResult.status) {
+    return txResult;
+  }
+  const { oldRow } = txResult;
 
   await logAudit({
     actionType: "DELETE",
