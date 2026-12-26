@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Button, Card, Form, Tag } from 'antd';
+import { Button, Card, Form, Table, Tag } from 'antd';
 import { toastSuccess, toastError, toastWarning } from '../../utils/toastNotify';
 import dayjs from 'dayjs';
 import { cssVar } from '../../theme';
@@ -400,6 +400,59 @@ const OutStandingReport = () => {
                         rowKey="id"
                         scroll={{ x: "max-content", y: tableHeight }}
                         className={styles.customTable}
+                        summary={(pageData) => {
+                            if (!pageData || !pageData.length) return null;
+                            let totalPcs = 0;
+                            let totalCarat = 0;
+                            let totalAmount = 0;
+                            let totalPaid = 0;
+                            let totalDue = 0;
+                            pageData.forEach((row) => {
+                                totalPcs += Number(row.pcs || 0);
+                                totalCarat += Number(row.carat || 0);
+                                totalAmount += Number(row.final_amount ?? row.amount ?? 0);
+                                totalPaid += Number(row.paid_amount ?? row.received_amount ?? 0);
+                                totalDue += Number(row.due_amount || 0);
+                            });
+                            return (
+                                <Table.Summary fixed="bottom">
+                                    <Table.Summary.Row style={{ background: '#fafafa', fontWeight: 700 }}>
+                                        <Table.Summary.Cell index={0} align="center">
+                                            Total
+                                        </Table.Summary.Cell>
+                                        <Table.Summary.Cell index={1} />
+                                        <Table.Summary.Cell index={2} />
+                                        <Table.Summary.Cell index={3} />
+                                        <Table.Summary.Cell index={4} />
+                                        <Table.Summary.Cell index={5} />
+                                        <Table.Summary.Cell index={6} />
+                                        <Table.Summary.Cell index={7} />
+                                        <Table.Summary.Cell index={8} align="right">
+                                            {totalPcs.toLocaleString()}
+                                        </Table.Summary.Cell>
+                                        <Table.Summary.Cell index={9} align="right">
+                                            {totalCarat.toFixed(3)}
+                                        </Table.Summary.Cell>
+                                        <Table.Summary.Cell index={10} />
+                                        <Table.Summary.Cell index={11} align="right">
+                                            <span style={{ color: cssVar('color-primary-dark') }}>
+                                                {totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                            </span>
+                                        </Table.Summary.Cell>
+                                        <Table.Summary.Cell index={12} align="right">
+                                            <span style={{ color: cssVar('color-success') }}>
+                                                {totalPaid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                            </span>
+                                        </Table.Summary.Cell>
+                                        <Table.Summary.Cell index={13} align="right">
+                                            <span style={{ color: cssVar('color-error') }}>
+                                                {totalDue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                            </span>
+                                        </Table.Summary.Cell>
+                                    </Table.Summary.Row>
+                                </Table.Summary>
+                            );
+                        }}
                     />
                 </div>
 

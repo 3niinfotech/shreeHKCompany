@@ -1003,7 +1003,7 @@ const OutWord = () => {
                                         </div>
                                     </div>
                                 </div>
-                                {(isFetchingMore || outwardFetching) && (
+                                {(isFetchingMore || (outwardFetching && payload.page > 1)) && (
                                     <div style={{ textAlign: 'center', padding: '6px 0', fontSize: '13px', color: '#666' }}>
                                         <Spin size="small" /> <span style={{ marginLeft: '6px' }}>Loading more records...</span>
                                     </div>

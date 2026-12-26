@@ -237,15 +237,17 @@ app.listen(PORT, async () => {
   } catch (e) {
     console.error("user.is_active bootstrap failed", e.message);
   }
-  try {
-    const fixed = await fixDuplicateMemoEntryNos();
-    if (fixed.length) {
-      console.log(`outward entry/invoice renumbered for ${fixed.length} company(ies)`);
-    } else {
-      console.log("outward entry/invoice format OK (no renumber needed)");
+  if (process.env.RUN_OUTWARD_RENUMBER === "1") {
+    try {
+      const fixed = await fixDuplicateMemoEntryNos();
+      if (fixed.length) {
+        console.log(`outward entry/invoice renumbered for ${fixed.length} company(ies)`);
+      } else {
+        console.log("outward entry/invoice format OK (no renumber needed)");
+      }
+    } catch (e) {
+      console.error("outward entry/invoice renumber failed:", e.message);
     }
-  } catch (e) {
-    console.error("outward entry/invoice renumber failed:", e.message);
   }
   try {
     const labFix = await repairOrphanLabReturns();

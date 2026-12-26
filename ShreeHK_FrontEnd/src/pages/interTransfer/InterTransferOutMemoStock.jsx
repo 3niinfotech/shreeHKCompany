@@ -5,7 +5,6 @@ import { SkuLink } from '../../hooks/useSkuModalAction';
 
 const outMemoProductColumns = [
   { title: 'Sr No', key: 'srNo', width: 70, align: 'center', render: (_, __, index) => index + 1 },
-  { title: 'Parent SKU', dataIndex: 'parent_sku', key: 'parent_sku', width: 120, render: (_, row) => (row.parent_sku ? <SkuLink sku={row.parent_sku} record={row} /> : '-') },
   { title: 'SKU', dataIndex: 'sku', key: 'sku', width: 120, render: (text, record) => <SkuLink sku={text} record={record} /> },
   { title: 'Pcs', dataIndex: 'polish_pcs', key: 'polish_pcs', width: 60, align: 'center' },
   { title: 'Carat', dataIndex: 'polish_carat', key: 'polish_carat', width: 90, align: 'center' },

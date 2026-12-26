@@ -111,7 +111,7 @@ import { Menu, ConfigProvider, Drawer, Button } from 'antd';
 import { useLocation } from 'react-router-dom';
 import { Menu as MenuIcon } from 'lucide-react';
 import { getAuthorizedRouteMeta } from '../../routes/Routes';
-import { prefetchRoute } from '../../routes/routePrefetch';
+import { prefetchRoute, prefetchRouteTree } from '../../routes/routePrefetch';
 import useAuthUser from '../../hooks/useAuthUser';
 import useAuthorizedMenuItems from '../../hooks/useAuthorizedMenuItems';
 import useThemeColors from '../../hooks/useThemeColors';
@@ -200,7 +200,21 @@ const NavBar = () => {
                         triggerSubMenuAction="hover"
                         selectedKeys={selectedKeys}
                         onOpenChange={(openKeys) => {
-                            openKeys.forEach((key) => prefetchRoute(key));
+                            openKeys.forEach((key) => {
+                                prefetchRoute(key);
+                                const findNode = (nodes) => {
+                                    for (const node of nodes || []) {
+                                        if (node.path === key) return node;
+                                        if (node.children?.length) {
+                                            const found = findNode(node.children);
+                                            if (found) return found;
+                                        }
+                                    }
+                                    return null;
+                                };
+                                const matched = findNode(authorizedRoutes);
+                                if (matched) prefetchRouteTree(matched);
+                            });
                         }}
                         onMouseDown={preventNavTextCaret}
                         style={{ border: 'none', lineHeight: '46px', flex: 1 }}

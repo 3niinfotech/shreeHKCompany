@@ -209,6 +209,7 @@ reportRouter.post("/report/outstanding", authenticateToken, async (req, res) => 
                          AND (o.deleted = 0 OR o.deleted IS NULL)
                          AND o.type IN ('sale', 'export')
                          AND o.status IN ('on_sale', 'on_export')
+                         AND o.due_amount > 0
                          ${userFilter}
                          ${party} ${invoice} ${dateFilter}
                          ${saleGroupBy}`;
@@ -232,6 +233,7 @@ reportRouter.post("/report/outstanding", authenticateToken, async (req, res) => 
                          WHERE o.company = ?
                          AND o.inward_type IN ('purchase', 'import')
                          AND (o.deleted = 0 OR o.deleted IS NULL)
+                         AND o.due_amount > 0
                          ${userFilter}
                          ${party} ${invoice} ${dateFilter}
                          ORDER BY o.date DESC, o.id DESC`;

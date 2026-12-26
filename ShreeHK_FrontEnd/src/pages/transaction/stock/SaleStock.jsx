@@ -2,6 +2,8 @@ import TransactionStockTemplate, { defaultProductColumns } from './TransactionSt
 import { TRANSACTION_STOCK_KEYS } from '../../../api/services/transactionStockService';
 import { ENDPOINTS } from '../../../api/endpoints';
 
+const saleProductColumns = defaultProductColumns.filter((col) => col.key !== 'parent_sku');
+
 const SaleStock = () => (
   <TransactionStockTemplate
     title="Sale Stock"
@@ -12,7 +14,7 @@ const SaleStock = () => (
     deleteEndpoint={ENDPOINTS.transactionStock.outward.delete}
     entryPath="/transaction/sale/entry"
     infiniteScroll
-    productColumns={defaultProductColumns}
+    productColumns={saleProductColumns}
     typeFilterOptions={[
       { value: 'sale', label: 'Sale' },
       { value: 'export', label: 'Export' },
@@ -33,7 +35,7 @@ const SaleStock = () => (
       referenceWidth: 80,
       entryWidth: 80,
       partyWidth: 160,
-      invoiceWidth: 120,
+      invoiceWidth: 90,
       dateWidth: 85,
     }}
   />

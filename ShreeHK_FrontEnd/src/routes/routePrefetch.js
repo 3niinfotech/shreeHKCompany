@@ -95,6 +95,20 @@ export const prefetchRouteTree = (route) => {
   }
 };
 
+const PRIORITY_ROUTE_PATHS = [
+  "/dashboard",
+  "/inventory/my-inventory",
+  "/transaction/sale",
+  "/transaction/purchase",
+  "/transaction/in-memo",
+  "/transaction/out-memo",
+  "/transaction/gia-memo",
+  "/transaction/inward/import",
+  "/report/outstanding",
+  "/report/transaction",
+  "/accounting/gateway",
+];
+
 const collectRoutePaths = (routes, paths = []) => {
   if (!Array.isArray(routes)) return paths;
   routes.forEach((route) => {
@@ -110,8 +124,16 @@ const collectRoutePaths = (routes, paths = []) => {
 
 /** Gradually prefetch authorized route chunks during browser idle time. */
 export const prefetchAuthorizedRoutesIdle = (routes) => {
-  const paths = collectRoutePaths(routes);
-  if (!paths.length) return undefined;
+  const authorizedPaths = collectRoutePaths(routes);
+  if (!authorizedPaths.length) return undefined;
+
+  const authorizedSet = new Set(authorizedPaths);
+  const prioritized = PRIORITY_ROUTE_PATHS.filter((p) => authorizedSet.has(p));
+  const prioritizedSet = new Set(prioritized);
+  const paths = [
+    ...prioritized,
+    ...authorizedPaths.filter((p) => !prioritizedSet.has(p)),
+  ];
 
   let index = 0;
   let cancelled = false;
@@ -135,7 +157,11 @@ export const prefetchAuthorizedRoutesIdle = (routes) => {
 };
 
 function scheduleIdle(callback) {
-  const intervalMs = import.meta.env.DEV ? 400 : 100;
+  if (typeof window.requestIdleCallback === "function") {
+    const idleId = window.requestIdleCallback(callback, { timeout: 300 });
+    return () => window.cancelIdleCallback(idleId);
+  }
+  const intervalMs = import.meta.env.DEV ? 120 : 50;
   const timer = window.setTimeout(callback, intervalMs);
   return () => window.clearTimeout(timer);
 }

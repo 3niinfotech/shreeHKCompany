@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
-import { Form, Input, Button, Table, InputNumber, Select, Upload, Tag } from 'antd';
+import { Form, Input, Button, Table, InputNumber, Upload, Tag } from 'antd';
 import { UploadOutlined } from '@ant-design/icons';
 import { toastWarning } from '../../../utils/toastNotify';
 import { RefreshCcw, PlusCircle, Trash2, CheckCircle, FileSpreadsheet } from 'lucide-react';
@@ -27,7 +27,6 @@ import { calculateAmount, calculatePriceFromRap, calculateDiscountFromPrice } fr
 
 const CONFIRM_TABLE_COLUMNS = [
   { title: 'No.', width: 50, render: (_, __, i) => i + 1 },
-  { title: 'Parent SKU', dataIndex: 'parent_sku', width: 110, render: (v, r) => v || r.parent_sku || r.parentSku || '—' },
   { title: 'SKU', dataIndex: 'sku', width: 120, ellipsis: true, render: (text, record) => <SkuLink sku={text} record={record} /> },
   { title: 'Shape', dataIndex: 'shape', width: 90, render: (v) => v || '—' },
   {
@@ -736,7 +735,6 @@ const OutwardEntryForm = ({ outwardType = 'memo' }) => {
     { title: 'No', width: 50, fixed: 'left', align: 'center', render: (_, __, i) => i + 1 },
     { title: 'Mfg. code', width: 100, render: (_, r) => renderCell(r, 'mfg_code', 'Mfg', 'text', 90) },
     { title: 'D. No.', width: 90, render: (_, r) => renderCell(r, 'diamond_no', 'D.No', 'text', 80) },
-    { title: 'Parent SKU', dataIndex: 'parent_sku', width: 130, render: (_, r) => r.parent_sku || r.parentSku || '-' },
     { title: 'SKU', width: 240, fixed: 'left', render: (_, r) => renderCell(r, 'sku', 'SKU', 'text', 220) },
     { title: 'Pcs', width: 105, render: (_, r) => renderCell(r, 'polishPcs', '0', 'number', 90) },
     { title: 'Carat', width: 115, render: (_, r) => renderCell(r, 'polishCarat', '0.00', 'number', 100) },
@@ -779,7 +777,6 @@ const OutwardEntryForm = ({ outwardType = 'memo' }) => {
     { title: 'No', width: 50, fixed: 'left', align: 'center', render: (_, __, i) => i + 1 },
     { title: 'Mfg. code', width: 100, render: (_, r) => r.mfg_code || r.mfgCode || '-' },
     { title: 'D. No.', width: 90, render: (_, r) => r.diamond_no || r.d_no || '-' },
-    { title: 'Parent SKU', dataIndex: 'parent_sku', width: 130, render: (_, r) => r.parent_sku || r.parentSku || '-' },
     { title: 'SKU', width: 240, fixed: 'left', render: (_, r) => renderCell(r, 'sku', 'SKU', 'text', 220) },
     { title: 'Pcs', width: 105, render: (_, r) => (r.polishPcs != null && r.polishPcs !== '' ? r.polishPcs : '-') },
     { title: 'Carat', width: 115, render: (_, r) => renderCell(r, 'polishCarat', '0.00', 'number', 100) },

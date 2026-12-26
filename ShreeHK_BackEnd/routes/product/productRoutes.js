@@ -391,7 +391,8 @@ productRouter.get("/product/inventory", authenticateToken, async (req, res) => {
   const rawSortType = String(post.sorttype || "").trim().toUpperCase();
   const safeSortDir = rawSortType === "DESC" ? "DESC" : "ASC";
 
-  let sort = " p.lab desc,p.sku ";
+  let sort =
+    " CASE WHEN p.lab = 'GIA' THEN 0 WHEN p.lab LIKE 'GIA%' THEN 1 WHEN p.lab <> '' AND p.lab IS NOT NULL THEN 2 ELSE 3 END, p.lab desc, p.sku ";
   if (
     rawSortKey &&
     rawSortKey !== "rapnet" &&
@@ -401,8 +402,8 @@ productRouter.get("/product/inventory", authenticateToken, async (req, res) => {
     sort = ` ${ALLOWED_SORT_COLUMNS[rawSortKey]} ${safeSortDir} `;
   }
 
-  // Newest stock first on page 1 unless caller passes explicit sort
-  const newestFirst = post.sort ? "" : "p.id DESC, ";
+  // Match inventoryModel.php default ORDER BY: FIELD(group_type, 'single','box','parcel'), p.lab desc, p.sku
+  const newestFirst = "";
   let group_type_sort = " FIELD(p.group_type, 'single','box','parcel'), ";
   if (post.lab) {
     sort = ` p.sku ${safeSortDir} `;
@@ -422,7 +423,7 @@ productRouter.get("/product/inventory", authenticateToken, async (req, res) => {
   let query = "";
   // Keep full-memo stones visible: polish_carat syncs to onhand (0) while memo_carat holds qty
   const inventoryBaseFrom =
-    ` FROM dai_product p JOIN dai_product_value pv ON p.id = pv.product_id WHERE p.company IN (${companyPlaceholders}) and visibility = 1 and (COALESCE(p.polish_carat,0) <> 0 OR COALESCE(p.memo_carat,0) <> 0 OR COALESCE(p.onhand_carat,0) <> 0 OR p.outward = 'lab')`;
+    ` FROM dai_product p JOIN dai_product_value pv ON p.id = pv.product_id WHERE p.company IN (${companyPlaceholders}) and visibility = 1 and p.polish_carat <> 0`;
   const inventoryBoxParcel =
     " and (p.box_id='' || p.box_id IS NULL) and (p.parcel_id='' || p.parcel_id IS NULL)";
   let outwardScope = " and (p.outward='' || p.outward IS NULL)";
@@ -637,6 +638,40 @@ productRouter.get("/product/inventory", authenticateToken, async (req, res) => {
         }
       } catch (companyEnrichErr) {
         console.error("inventory company enrich:", companyEnrichErr?.message || companyEnrichErr);
+      }
+
+      // Attach active hold expiry date & description for hold = 1 rows
+      try {
+        const holdIds = [
+          ...new Set(
+            (rows || [])
+              .filter((r) => Number(r.hold) === 1)
+              .map((r) => String(r.id))
+              .filter(Boolean)
+          ),
+        ];
+        if (holdIds.length) {
+          const placeholders = holdIds.map(() => "?").join(",");
+          const holdRows = await new Promise((resolve) => {
+            connection.query(
+              `SELECT product_id, date, description FROM dai_hold WHERE product_id IN (${placeholders}) AND (deleted = 0 OR deleted IS NULL)`,
+              holdIds,
+              (err, resRows) => resolve(err ? [] : (resRows || []))
+            );
+          });
+          const holdByPid = {};
+          for (const h of holdRows) {
+            holdByPid[String(h.product_id)] = h;
+          }
+          rows = (rows || []).map((r) => {
+            const h = holdByPid[String(r.id)];
+            return h
+              ? { ...r, hold_date: h.date || null, hold_description: h.description || "" }
+              : r;
+          });
+        }
+      } catch (holdEnrichErr) {
+        console.error("inventory hold enrich:", holdEnrichErr?.message || holdEnrichErr);
       }
 
       const response = {
