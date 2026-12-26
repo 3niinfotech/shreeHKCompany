@@ -140,8 +140,9 @@
 
 const express = require('express');
 const connection = require('../../connection.js');
+const helper = require('../../helper.js');
 const { authenticateToken } = require('../../authMiddleware');
-const { fetchRowById, auditCrud } = require('../../services/auditMutationHelper.js');
+const { auditCrud } = require('../../services/auditMutationHelper.js');
 const { buildUserContext } = require('../../tenantHelper.js');
 const MyBalanceBook = express.Router();
 
@@ -152,30 +153,15 @@ MyBalanceBook.use(express.json());
 
 // 1. GET API
 MyBalanceBook.get("/balance/get", authenticateToken, (req, res) => {
-    const userContext = buildUserContext(req);
-    const companyId = req.query.company_id || req.query.company || userContext.companyId;
-    const all = req.query.all === "1" || req.query.allCompanies === "1";
-
-    if (!all && (!companyId || companyId <= 0)) {
-        return res.status(200).json({
-            message: "Balance Data Retrieved Successfully",
-            Data: [],
+    const companyId = buildUserContext(req).companyId;
+    if (!companyId || companyId <= 0) {
+        return res.status(403).json({
+            status: false,
+            message: "Valid tenant company context is required",
         });
     }
 
-    const query = all
-        ? `
-        SELECT id,
-               book AS bank,
-               currency,
-               balance AS cash,
-               company,
-               0 AS credit
-        FROM dai_book
-        WHERE (deleted = 0 OR deleted IS NULL)
-        ORDER BY book ASC, currency ASC, id ASC
-        `
-        : `
+    const query = `
         SELECT id,
                book AS bank,
                currency,
@@ -185,9 +171,8 @@ MyBalanceBook.get("/balance/get", authenticateToken, (req, res) => {
         FROM dai_book
         WHERE company = ? AND (deleted = 0 OR deleted IS NULL)
         ORDER BY book ASC, currency ASC, id ASC
-        `;
-    const params = all ? [] : [companyId];
-    connection.query(query, params, (err, results) => {
+    `;
+    connection.query(query, [companyId], (err, results) => {
         if (err) return res.status(500).json({ error: err.message });
         res.status(200).json({
             message: "Balance Data Retrieved Successfully",
@@ -198,7 +183,10 @@ MyBalanceBook.get("/balance/get", authenticateToken, (req, res) => {
 
 // 2. POST API — id > 0 = update, id = 0 = insert (match book + currency)
 MyBalanceBook.post("/my-balance-book", authenticateToken, async (req, res) => {
-    const companyId = buildUserContext(req).companyId || 1;
+    const companyId = buildUserContext(req).companyId;
+    if (!companyId || companyId <= 0) {
+        return res.status(403).json({ status: false, message: "Valid tenant company context is required" });
+    }
     const entry = Array.isArray(req.body) ? req.body[0] : req.body;
     const { id, cash, bank, currency, book, balance } = entry;
 
@@ -233,51 +221,50 @@ MyBalanceBook.post("/my-balance-book", authenticateToken, async (req, res) => {
     };
 
     try {
-        if (safeId > 0) {
-            const oldRow = await fetchRowById("dai_book", safeId);
-            await new Promise((resolve, reject) => {
-                connection.query(
-                    `UPDATE dai_book SET book = ?, currency = ?, balance = ?, company = ? WHERE id = ? AND company = ?`,
-                    [safeBook, safeCurrency, safeBalance, companyId, safeId, companyId],
-                    (err) => (err ? reject(err) : resolve()),
+        const outcome = await helper.runInTransaction(async (q) => {
+            if (safeId > 0) {
+                const oldRows = await q(
+                    "SELECT * FROM dai_book WHERE id = ? AND company = ? AND (deleted = 0 OR deleted IS NULL) LIMIT 1",
+                    [safeId, companyId]
                 );
-            });
-            await logSave("UPDATE", safeId, oldRow);
-            return res.status(200).json({ message: "Record Updated Successfully" });
-        }
-
-        const existingRows = await new Promise((resolve) => {
-            connection.query(
-                "SELECT * FROM dai_book WHERE book = ? AND currency = ? AND company = ? AND (deleted = 0 OR deleted IS NULL) LIMIT 1",
-                [safeBook, safeCurrency, companyId],
-                (err, r) => resolve(r),
-            );
-        });
-        const existing = existingRows?.[0] || null;
-
-        if (existing) {
-            await new Promise((resolve, reject) => {
-                connection.query(
-                    `UPDATE dai_book SET balance = ? WHERE id = ? AND company = ?`,
-                    [safeBalance, existing.id, companyId],
-                    (err) => (err ? reject(err) : resolve()),
+                const oldRow = oldRows?.[0] || null;
+                if (!oldRow) {
+                    const err = new Error("Balance record not found or access denied");
+                    err.statusCode = 404;
+                    throw err;
+                }
+                await q(
+                    "UPDATE dai_book SET book = ?, currency = ?, balance = ?, company = ? WHERE id = ? AND company = ?",
+                    [safeBook, safeCurrency, safeBalance, companyId, safeId, companyId]
                 );
-            });
-            await logSave("UPDATE", existing.id, existing);
-            return res.status(200).json({ message: "Record Updated Successfully" });
-        }
+                return { status: 200, actionType: "UPDATE", recordId: safeId, oldRow, message: "Record Updated Successfully" };
+            }
 
-        const insertResult = await new Promise((resolve, reject) => {
-            connection.query(
-                `INSERT INTO dai_book (book, currency, balance, company) VALUES (?, ?, ?, ?)`,
-                [safeBook, safeCurrency, safeBalance, companyId],
-                (err, result) => (err ? reject(err) : resolve(result)),
+            const existingRows = await q(
+                "SELECT * FROM dai_book WHERE book = ? AND currency = ? AND company = ? AND (deleted = 0 OR deleted IS NULL) LIMIT 1 FOR UPDATE",
+                [safeBook, safeCurrency, companyId]
             );
+            const existing = existingRows?.[0] || null;
+
+            if (existing) {
+                await q(
+                    "UPDATE dai_book SET balance = ? WHERE id = ? AND company = ?",
+                    [safeBalance, existing.id, companyId]
+                );
+                return { status: 200, actionType: "UPDATE", recordId: existing.id, oldRow: existing, message: "Record Updated Successfully" };
+            }
+
+            const insertResult = await q(
+                "INSERT INTO dai_book (book, currency, balance, company) VALUES (?, ?, ?, ?)",
+                [safeBook, safeCurrency, safeBalance, companyId]
+            );
+            return { status: 201, actionType: "CREATE", recordId: insertResult.insertId, oldRow: null, message: "New Record Created Successfully" };
         });
-        await logSave("CREATE", insertResult.insertId, null);
-        return res.status(201).json({ message: "New Record Created Successfully" });
+
+        await logSave(outcome.actionType, outcome.recordId, outcome.oldRow);
+        return res.status(outcome.status).json({ message: outcome.message });
     } catch (err) {
-        return res.status(500).json({ message: err.message });
+        return res.status(err.statusCode || 500).json({ message: err.message });
     }
 });
 
@@ -290,27 +277,26 @@ MyBalanceBook.delete("/my-balance-delete", authenticateToken, async (req, res) =
         return res.status(400).json({ error: "ID is required" });
     }
     if (!companyId || companyId <= 0) {
-        return res.status(400).json({ error: "Invalid tenant company context" });
+        return res.status(403).json({ error: "Valid tenant company context is required" });
     }
 
     try {
-        const rows = await new Promise((resolve, reject) => {
-            connection.query(
+        const oldRow = await helper.runInTransaction(async (q) => {
+            const rows = await q(
                 `SELECT * FROM dai_book WHERE id = ? AND company = ? AND (deleted = 0 OR deleted IS NULL) LIMIT 1`,
-                [id, companyId],
-                (err, r) => (err ? reject(err) : resolve(r)),
+                [id, companyId]
             );
-        });
-        const oldRow = rows && rows.length > 0 ? rows[0] : null;
-        if (!oldRow) {
-            return res.status(404).json({ error: "Balance record not found" });
-        }
-
-        await new Promise((resolve, reject) => {
-            connection.query(`UPDATE dai_book SET deleted = 1, deleted_at = NOW(), deleted_by = ? WHERE id = ? AND company = ? AND (deleted = 0 OR deleted IS NULL)`, [req.user?.user_id || null, id, companyId], (error) => {
-                if (error) reject(error);
-                else resolve();
-            });
+            const found = rows && rows.length > 0 ? rows[0] : null;
+            if (!found) {
+                const err = new Error("Balance record not found");
+                err.statusCode = 404;
+                throw err;
+            }
+            await q(
+                `UPDATE dai_book SET deleted = 1, deleted_at = NOW(), deleted_by = ? WHERE id = ? AND company = ? AND (deleted = 0 OR deleted IS NULL)`,
+                [req.user?.user_id || null, id, companyId]
+            );
+            return found;
         });
         await auditCrud({
             actionType: "DELETE",
@@ -321,7 +307,7 @@ MyBalanceBook.delete("/my-balance-delete", authenticateToken, async (req, res) =
         });
         res.status(200).json({ message: "Deleted successfully" });
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        res.status(error.statusCode || 500).json({ error: error.message });
     }
 });
 

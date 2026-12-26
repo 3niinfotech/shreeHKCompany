@@ -5,6 +5,7 @@ const { logAuditInTx, logAudit } = require("../../services/auditIntegration.js")
 const { diffFields } = require("../../services/auditService.js");
 const { buildFullProductAuditSnapshot } = require("../../services/auditProductSnapshot.js");
 const stockMovement = require("../../services/stockMovementService.js");
+const stockPostingService = require("../../services/accounting/stockPostingService.js");
 const { getBranchCompanyIds } = require("../../tenantHelper.js");
 const { getAuditFlag, computeExpectedInvoiceTotal } = require("../../services/auditFlagService.js");
 const { DEFAULT_COMPANY_ID, DEFAULT_USER_ID } = helper;
@@ -1131,6 +1132,13 @@ async function sendTo(rawPost, userContext = {}) {
         companyId,
       });
 
+      await stockPostingService.postOutward(q, {
+        outwardId: Oid,
+        companyId,
+        userId,
+        mode: "create",
+      });
+
       return { Oid, sku, invoiceno: post.invoiceno, transferResults };
     });
 
@@ -1870,6 +1878,19 @@ async function updateOutward(rawPost) {
         description: `${otype} Updated with ${skuList.join(",")} of Outward id ${id}`,
         company: companyId,
         user: post.user ?? DEFAULT_USER_ID,
+      });
+
+      const isStatusOnlyTransition =
+        String(existing.status || "").toLowerCase() === "on_sale" &&
+        String(status || "").toLowerCase() === "close_sale" &&
+        Number(existing.final_amount || 0) === Number(finalAmount || 0) &&
+        String(existing.party || "") === String(headerParty || "");
+
+      await stockPostingService.postOutward(q, {
+        outwardId: id,
+        companyId,
+        userId: post.user ?? DEFAULT_USER_ID,
+        mode: isStatusOnlyTransition ? "status_change" : "edit",
       });
 
       return { ok: true, message: "Updated successfully" };

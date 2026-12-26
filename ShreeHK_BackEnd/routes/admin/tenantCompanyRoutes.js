@@ -23,6 +23,8 @@ tenantCompanyRouter.use(express.json());
 
 const { ensureBranchSchema } = require("../../services/ensureBranchSchemaService.js");
 const { ensureCurrentFiscalYear } = require("../../services/ensureCurrentFiscalYearService.js");
+const { seedDefaultSystemLedgers } = require("../../repositories/accounting/accountGroupLedgerRepository.js");
+const { seedDefaultCurrencies } = require("../../services/accounting/currencyService.js");
 
 const COMPANY_COLUMNS = [
   "name", "address", "number", "date", "type", "partner", "city", "state",
@@ -318,34 +320,53 @@ tenantCompanyRouter.post(
 
       const data = helper.insertString(post);
       const sql = `INSERT INTO company (${data[0]}) VALUES (${data[1]})`;
-      meta.query(sql, (err, result) => {
-        if (err) return res.status(500).json({ status: false, message: err.message });
-
-        const newId = result.insertId;
-        seedIncrementId(newId, meta, async (seedErr) => {
-          if (seedErr) {
-            return res.status(500).json({
-              status: false,
-              message: "Company created but increment seed failed: " + seedErr.message,
-              id: newId,
-            });
-          }
-          try {
-            if (body.bank_details !== undefined) {
-              await syncCompanyBanks(newId, body.bank_details);
+      const newId = await new Promise((resolve, reject) => {
+        meta.getConnection((connErr, txConn) => {
+          if (connErr) return reject(connErr);
+          const qTx = (qSql, qParams = []) =>
+            new Promise((resQ, rejQ) => txConn.query(qSql, qParams, (e, r) => (e ? rejQ(e) : resQ(r))));
+          txConn.beginTransaction(async (txErr) => {
+            if (txErr) {
+              txConn.release();
+              return reject(txErr);
             }
-            await ensureCurrentFiscalYear();
-          } catch (fyErr) {
-            console.error("ensureCurrentFiscalYear after company create:", fyErr?.message || fyErr);
-          }
-          res.status(201).json({
-            status: true,
-            message: "Successfully Saved !!!",
-            id: newId,
-            logo: post.logo || null,
-            color_code: post.color_code || null,
+            try {
+              const ins = await qTx(sql);
+              const createdId = ins.insertId;
+              await new Promise((resSeed, rejSeed) =>
+                seedIncrementId(createdId, txConn, (seedErr) => (seedErr ? rejSeed(seedErr) : resSeed()))
+              );
+              await seedDefaultSystemLedgers(createdId, qTx);
+              await seedDefaultCurrencies(createdId, qTx);
+              txConn.commit((cErr) => {
+                txConn.release();
+                if (cErr) return reject(cErr);
+                resolve(createdId);
+              });
+            } catch (errTx) {
+              txConn.rollback(() => {
+                txConn.release();
+                reject(errTx);
+              });
+            }
           });
         });
+      });
+
+      try {
+        if (body.bank_details !== undefined) {
+          await syncCompanyBanks(newId, body.bank_details);
+        }
+        await ensureCurrentFiscalYear();
+      } catch (fyErr) {
+        console.error("ensureCurrentFiscalYear after company create:", fyErr?.message || fyErr);
+      }
+      res.status(201).json({
+        status: true,
+        message: "Successfully Saved !!!",
+        id: newId,
+        logo: post.logo || null,
+        color_code: post.color_code || null,
       });
     } catch (err) {
       res.status(500).json({ status: false, message: err.message });

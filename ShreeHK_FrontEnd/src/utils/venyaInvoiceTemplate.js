@@ -52,8 +52,8 @@ const fmtMoney = (value, digits = 2) =>
 const fmtCarat = (value) => fmtMoney(value, 3);
 
 /** Uniform description column font — matches table body (10pt) so rows don't mix px/pt sizes */
-const descCellStyle = (width) =>
-  `width:${width};text-align:left;padding:4px;font-size:10pt;`;
+const descCellStyle = (width, fontSize = "10pt") =>
+  `width:${width};text-align:left;padding:4px;font-size:${fontSize};`;
 
 function toTitleCase(str) {
   return str.replace(/\w\S*/g, (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase());
@@ -419,10 +419,21 @@ function buildMetaRight(data, variant) {
   const isInvoice = docType === "sale" || docType === "export";
   const titleNo = isInvoice ? "Invoice No." : "Consignment No.";
 
-  return `<td style="width:30%;text-align:left;font-size:13px;">
-    <p style="font-size:13px;margin:0 0 2px;padding-bottom:10px;height:30px;">Date. &nbsp;&nbsp;&nbsp;${date}</p>
-    <p style="font-size:13px;margin:0 0 2px;padding-bottom:10px;color:${VENYA_PINK}">Reference No. &nbsp;&nbsp;&nbsp;<b style="color:${VENYA_BLUE};">${ref}</b></p>
-    <p style="font-size:13px;margin:0 0 2px;color:${VENYA_PINK}">${titleNo} &nbsp;&nbsp;&nbsp;<b style="color:${VENYA_BLUE};">${invNo}</b></p>
+  return `<td style="width:30%;text-align:left;font-size:13px;vertical-align:top;">
+    <table style="width:100%;border-collapse:collapse;font-size:13px;">
+      <tr>
+        <td style="width:45%;padding:4px 6px 4px 0;color:${VENYA_PINK};white-space:nowrap;">${titleNo}</td>
+        <td style="width:55%;padding:4px 0;color:${VENYA_BLUE};font-weight:bold;">${invNo}</td>
+      </tr>
+      <tr>
+        <td style="width:45%;padding:4px 6px 4px 0;color:${VENYA_PINK};white-space:nowrap;">Reference No.</td>
+        <td style="width:55%;padding:4px 0;color:${VENYA_BLUE};font-weight:bold;">${ref}</td>
+      </tr>
+      <tr>
+        <td style="width:45%;padding:4px 6px 4px 0;white-space:nowrap;">Date.</td>
+        <td style="width:55%;padding:4px 0;">${date}</td>
+      </tr>
+    </table>
   </td>`;
 }
 
@@ -449,6 +460,19 @@ function buildTableHeader(variant) {
       <th style="width:${w.price};text-align:center;padding:4px;">Price(US$)</th>
       <th style="width:${w.amount};text-align:center;padding:4px;">Amount(US$)</th>
     </tr>
+  </table>`;
+}
+
+function buildPaymentTermsTable({ terms, dueDate, paidAmount, dueAmount, showReceived = true, showRemain = true }) {
+  const lbl = "width:36%;padding:3px 6px 3px 0;white-space:nowrap;";
+  const val = "width:52%;border-bottom:1px dotted #000;text-align:center;padding:3px 4px;";
+  const unit = "width:12%;padding:3px 0 3px 6px;text-align:right;white-space:nowrap;";
+  return `<table style="width:100%;border-collapse:collapse;">
+    <tr><td style="${lbl}">Payment Terms</td><td style="${val}">${escapeHtml(terms)}</td><td style="${unit}">Days</td></tr>
+    <tr><td style="${lbl}">Due Date</td><td style="${val}">${dueDate}</td><td style="${unit}"></td></tr>
+    ${showReceived ? `<tr><td style="${lbl}">Received Amount</td><td style="${val}">${fmtMoney(paidAmount)}</td><td style="${unit}">US$</td></tr>` : ""}
+    ${showRemain ? `<tr><td style="${lbl}">Remain Amount</td><td style="${val}">${fmtMoney(dueAmount)}</td><td style="${unit}">US$</td></tr>` : ""}
+    <tr><td colspan="3" style="text-align:right;padding-top:8px;">Part Payment Allowed</td></tr>
   </table>`;
 }
 
@@ -627,6 +651,7 @@ export function buildVenyaInvoiceBody(invoiceData, options = {}) {
 function buildChunkLineRows(lineItems, startIndex, minRows = VENYA_MAX_ROWS, variant = "purchase", shippingCharge = 0) {
   const w = getColumnWidths(variant);
 
+  const descFontSize = variant !== "purchase" && variant !== "memo" ? "8.5pt" : "10pt";
   let rows = "";
   for (let i = 1; i <= minRows; i += 1) {
     const row = lineItems[i - 1];
@@ -635,7 +660,7 @@ function buildChunkLineRows(lineItems, startIndex, minRows = VENYA_MAX_ROWS, var
       rows += `<tr>
         <td style="width:${w.no};text-align:center;padding:4px;">${itemNo}</td>
         <td style="width:${w.sku};text-align:left;padding:4px;font-size:10px;">${escapeHtml(row.sku)}</td>
-        <td style="${descCellStyle(w.desc)}">${escapeHtml(row.description)}</td>
+        <td style="${descCellStyle(w.desc, descFontSize)}">${escapeHtml(row.description)}</td>
         <td style="width:${w.pcs};text-align:right;padding:4px;">${row.pcs}</td>
         <td style="width:${w.carat};text-align:right;padding:4px;">${fmtCarat(row.carat)}</td>
         <td style="width:${w.price};text-align:right;padding:4px;">${fmtMoney(row.price)}</td>
@@ -734,11 +759,12 @@ function buildInvoicePage(data, copyLabel, { isSummary = false } = {}) {
           ${data.cif ? `<table style="width:100%;"><tr><td style="width:30%;">C.I.F </td><td style="width:60%;border-bottom:1px dotted #000;text-align:center;">${escapeHtml(data.cif)}</td><td style="width:10%;"></td></tr></table>` : ""}
         </td>
         <td style="width:50%;">
-          <table style="width:100%;"><tr><td style="width:30%;">Payment Terms</td><td style="width:60%;border-bottom:1px dotted #000;text-align:center;">${escapeHtml(terms)}</td><td style="width:10%;">Days</td></tr></table>
-          <table style="width:100%;"><tr><td style="width:20%;">Due Date</td><td style="width:80%;border-bottom:1px dotted #000;text-align:center;">${dueDate}</td></tr></table>
-          <table style="width:100%;"><tr><td style="width:32%;">Received Amount</td><td style="width:58%;border-bottom:1px dotted #000;text-align:center;">${fmtMoney(data.paidAmount ?? 0)}</td><td style="width:10%;">US$</td></tr></table>
-          <table style="width:100%;"><tr><td style="width:30%;">Remain Amount</td><td style="width:60%;border-bottom:1px dotted #000;text-align:center;">${fmtMoney(data.dueAmount ?? (grandTotal - Number(data.paidAmount || 0)))}</td><td style="width:10%;">US$</td></tr></table>
-          <table style="width:100%;"><tr><td style="width:100%;text-align:right;padding-top:10px;">Part Payment Allowed </td></tr></table>
+          ${buildPaymentTermsTable({
+            terms,
+            dueDate,
+            paidAmount: data.paidAmount ?? 0,
+            dueAmount: data.dueAmount ?? (grandTotal - Number(data.paidAmount || 0)),
+          })}
         </td>
       </tr>
     </table>`;
@@ -902,11 +928,14 @@ function buildInvoicePage(data, copyLabel, { isSummary = false } = {}) {
                 ${data.cif ? `<table style="width:100%;"><tr><td style="width:30%;">C.I.F </td><td style="width:60%;border-bottom:1px dotted #000;text-align:center;">${escapeHtml(data.cif)}</td><td style="width:10%;"></td></tr></table>` : ""}
               </td>
               <td style="width:50%;">
-                <table style="width:100%;"><tr><td style="width:30%;">Payment Terms</td><td style="width:60%;border-bottom:1px dotted #000;text-align:center;">${escapeHtml(terms)}</td><td style="width:10%;">Days</td></tr></table>
-                <table style="width:100%;"><tr><td style="width:20%;">Due Date</td><td style="width:80%;border-bottom:1px dotted #000;text-align:center;">${dueDate}</td></tr></table>
-                ${isSaleOrExport ? `<table style="width:100%;"><tr><td style="width:32%;">Received Amount</td><td style="width:58%;border-bottom:1px dotted #000;text-align:center;">${fmtMoney(data.paidAmount ?? 0)}</td><td style="width:10%;">US$</td></tr></table>` : ""}
-                ${isSaleOrExport && Number(data.dueAmount) > 0 ? `<table style="width:100%;"><tr><td style="width:30%;">Remain Amount</td><td style="width:60%;border-bottom:1px dotted #000;text-align:center;">${fmtMoney(data.dueAmount)}</td><td style="width:10%;">US$</td></tr></table>` : ""}
-                <table style="width:100%;"><tr><td style="width:100%;text-align:right;padding-top:10px;">Part Payment Allowed </td></tr></table>
+                ${buildPaymentTermsTable({
+                  terms,
+                  dueDate,
+                  paidAmount: data.paidAmount ?? 0,
+                  dueAmount: data.dueAmount ?? 0,
+                  showReceived: isSaleOrExport,
+                  showRemain: isSaleOrExport && Number(data.dueAmount) > 0,
+                })}
               </td>
             </tr>
           </table>`

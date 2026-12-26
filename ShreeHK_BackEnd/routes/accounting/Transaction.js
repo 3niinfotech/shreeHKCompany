@@ -41,7 +41,11 @@ Transaction.post("/transaction/advance-report", authenticateToken, async (req, r
 // GET /transaction/books - Distinct books dropdown options
 Transaction.get("/transaction/books", authenticateToken, async (req, res) => {
   try {
-    const companyId = buildUserContext(req).companyId;
+    let companyId = buildUserContext(req).companyId;
+    const requested = Number(req.query?.companyId ?? req.query?.filterCompanyId);
+    if (requested > 0 && req.user?.roll != null && (await userCanAccessCompany(req.user.roll, requested))) {
+      companyId = requested;
+    }
     const result = await transactionService.getBooksDropdown(companyId);
     return res.json(result);
   } catch (err) {

@@ -5,6 +5,7 @@ const productHelper = require("../../productHelper.js");
 const { authenticateToken } = require("../../authMiddleware.js");
 const { buildUserContext } = require("../../tenantHelper.js");
 const stockMovement = require("../../services/stockMovementService.js");
+const stockPostingService = require("../../services/accounting/stockPostingService.js");
 const { logAudit } = require("../../services/auditIntegration.js");
 const { getAuditFlag } = require("../../services/auditFlagService.js");
 
@@ -376,6 +377,21 @@ inwardRouter.post("/inward/save", authenticateToken, async (req, res) => {
 
     const result = await helper.runInTransaction(async (q) => {
       await stockMovement.ensureStockItemSchema(q);
+
+      const seqRows = await q(
+        "SELECT inward, reference FROM dai_incrementid WHERE company = ? FOR UPDATE",
+        [companyId]
+      );
+      if (seqRows?.[0]) {
+        let lockedInward = seqRows[0].inward || incre_id;
+        if (String(lockedInward).includes("NaN")) {
+          lockedInward = String(lockedInward).replace(/-?NaN/gi, "") || "Inward-1";
+        }
+        incre_id = lockedInward;
+        reference = seqRows[0].reference || reference || "1";
+        post.entryno = incre_id;
+        post.reference = reference;
+      }
 
       // In Memo / Consign → INV-1, INV-2… (ignore plain client "1")
       if (isInwardMemoType(post.inward_type)) {
@@ -809,6 +825,13 @@ inwardRouter.post("/inward/save", authenticateToken, async (req, res) => {
       };
       const trackData = helper.insertString(track);
       await q(`INSERT INTO user_track (${trackData[0]}) VALUES (${trackData[1]})`);
+
+      await stockPostingService.postInward(q, {
+        inwardId: lid,
+        companyId,
+        userId: userid,
+        mode: "create",
+      });
 
       return { lid, iProducts, skuArray, insertedItems, iTotal, iCarat, iPcs };
     });
@@ -1329,11 +1352,19 @@ inwardRouter.post("/inward/update", authenticateToken, async (req, res) => {
       }
     }
 
-    if (Object.keys(updateFields).length > 0) {
-      const setClauses = Object.keys(updateFields).map((k) => `${k} = ?`).join(", ");
-      const setValues = Object.values(updateFields);
-      await helper.query(`UPDATE dai_inward SET ${setClauses} WHERE id = ?`, [...setValues, id]);
-    }
+    await helper.runInTransaction(async (q) => {
+      if (Object.keys(updateFields).length > 0) {
+        const setClauses = Object.keys(updateFields).map((k) => `${k} = ?`).join(", ");
+        const setValues = Object.values(updateFields);
+        await q(`UPDATE dai_inward SET ${setClauses} WHERE id = ?`, [...setValues, id]);
+      }
+      await stockPostingService.postInward(q, {
+        inwardId: id,
+        companyId: existing.company,
+        userId: req.user?.user_id || null,
+        mode: "edit",
+      });
+    });
 
     logAudit({
       actionType: "UPDATE",

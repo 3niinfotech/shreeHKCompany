@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Button, ConfigProvider, DatePicker, Input, InputNumber, Modal, Select, Table } from "antd";
+import { Button, ConfigProvider, DatePicker, Input, InputNumber, Modal, Select, Table, Tag } from "antd";
 import dayjs from "dayjs";
 import { formatDateDisplay } from "../../utils/dateDisplayFormat";
 import {
+  Building2,
   CalendarDays,
   Check,
   CircleDollarSign,
@@ -14,6 +15,7 @@ import {
   Percent,
   ReceiptText,
   RotateCcw,
+  User,
   WalletCards,
 } from "lucide-react";
 import { useFetchApi, usePostApiRequest } from "../../api/ApiFunction";
@@ -61,7 +63,19 @@ const OutstandingCalculationModal = ({ open, onClose, data, onSaved }) => {
   const [otherParty, setOtherParty] = useState(undefined);
   const [transactions, setTransactions] = useState([]);
 
-  const { data: bookData } = useFetchApi("accBooks", ENDPOINTS.accountingTxn.books);
+  const outstandingCompanyId = useMemo(() => {
+    const raw = data?.company_id ?? data?.company;
+    const num = Number(raw);
+    return Number.isFinite(num) && num > 0 ? num : undefined;
+  }, [data?.company_id, data?.company]);
+
+  const { data: bookData } = useFetchApi(
+    ["accBooks", outstandingCompanyId || "default"],
+    ENDPOINTS.accountingTxn.books,
+    outstandingCompanyId ? { companyId: outstandingCompanyId } : {},
+    "GET",
+    { enabled: Boolean(open) },
+  );
   const { data: companyData } = useFetchApi("GetCompany", ENDPOINTS.company.options);
 
   const { mutate: saveCharge, isPending: isSavingCharge } = usePostApiRequest(
@@ -124,7 +138,11 @@ const OutstandingCalculationModal = ({ open, onClose, data, onSaved }) => {
   const loadTransactions = useCallback(() => {
     if (!data?.id) return;
     fetchRecords(
-      { id: data.id, type: entryType },
+      {
+        id: data.id,
+        type: entryType,
+        ...(outstandingCompanyId ? { filterCompanyId: outstandingCompanyId } : {}),
+      },
       {
         onSuccess: (res) => {
           const rows = res?.data?.records || res?.Data?.records || [];
@@ -133,7 +151,7 @@ const OutstandingCalculationModal = ({ open, onClose, data, onSaved }) => {
         onError: () => setTransactions([]),
       },
     );
-  }, [data?.id, entryType, fetchRecords]);
+  }, [data?.id, entryType, outstandingCompanyId, fetchRecords]);
 
   useEffect(() => {
     if (!open || !data) return;
@@ -263,6 +281,7 @@ const OutstandingCalculationModal = ({ open, onClose, data, onSaved }) => {
       {
         id: data.id,
         type: entryType,
+        ...(outstandingCompanyId ? { filterCompanyId: outstandingCompanyId } : {}),
         lessPercent,
         otherLessPercent,
         extraCharge,
@@ -286,6 +305,7 @@ const OutstandingCalculationModal = ({ open, onClose, data, onSaved }) => {
       {
         id: data.id,
         type: entryType,
+        ...(outstandingCompanyId ? { filterCompanyId: outstandingCompanyId } : {}),
         date: paymentDate?.format("YYYY-MM-DD"),
         book: book || "",
         cheque,
@@ -308,7 +328,8 @@ const OutstandingCalculationModal = ({ open, onClose, data, onSaved }) => {
       open={open}
       onCancel={onClose}
       footer={null}
-      width={920}
+      width={1160}
+      style={{ maxWidth: "96vw" }}
       centered
       destroyOnClose
       closable={false}
@@ -367,9 +388,35 @@ const OutstandingCalculationModal = ({ open, onClose, data, onSaved }) => {
           </header>
 
           <section className={styles.infoCard}>
-            <div className={styles.infoGrid}>
+            <div className={styles.infoGrid} style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
+              <InfoItem
+                icon={Building2}
+                label="Company"
+                value={(() => {
+                  const code = data.company_code || data.company_shortcut || "";
+                  const fullName = data.company_name || "";
+                  if (!code && !fullName) return "-";
+                  return (
+                    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 3 }}>
+                      {code && (
+                        <Tag color="blue" style={{ margin: 0, fontWeight: 600, display: "inline-block" }}>
+                          {code}
+                        </Tag>
+                      )}
+                      {fullName && (
+                        <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: "normal", lineHeight: 1.25 }}>
+                          {fullName}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+              />
+              <InfoItem icon={User} label="Party" value={data.party_name || data.name || "-"} />
               <InfoItem icon={CalendarDays} label="Date" value={formatDateDisplay(data.date)} />
               <InfoItem icon={ReceiptText} label="Reference" value={data.reference || "-"} />
+            </div>
+            <div className={styles.infoGrid} style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))", marginTop: 10 }}>
               <InfoItem icon={FileText} label="Invoice No" value={data.invoiceno || "-"} />
               <InfoItem icon={Hash} label="Entry No" value={data.entryno} />
               <InfoItem icon={CalendarDays} label="Invoice Date" value={formatDateDisplay(data.invoicedate)} />
@@ -394,9 +441,25 @@ const OutstandingCalculationModal = ({ open, onClose, data, onSaved }) => {
           </section>
 
           <section className={styles.sectionCard}>
-            <h3>
-              <Percent size={19} /> Adjust Amount
-            </h3>
+            <div className={styles.sectionHeader}>
+              <h3>
+                <Percent size={19} /> Adjust Amount
+              </h3>
+              <div className={styles.actionRow}>
+                <Button className={styles.btnReset} icon={<RotateCcw size={17} />} onClick={resetCharges}>
+                  Reset
+                </Button>
+                <Button
+                  type="primary"
+                  className={styles.btnSave}
+                  icon={<Check size={17} />}
+                  loading={isSavingCharge}
+                  onClick={handleSaveCharge}
+                >
+                  Save Change
+                </Button>
+              </div>
+            </div>
             <div className={styles.fieldGrid}>
               <div>
                 <InputLabel>Less %</InputLabel>
@@ -441,20 +504,6 @@ const OutstandingCalculationModal = ({ open, onClose, data, onSaved }) => {
                 />
               </div>
             </div>
-            <div className={styles.actionRow}>
-              <Button className={styles.btnReset} icon={<RotateCcw size={17} />} onClick={resetCharges}>
-                Reset
-              </Button>
-              <Button
-                type="primary"
-                className={styles.btnSave}
-                icon={<Check size={17} />}
-                loading={isSavingCharge}
-                onClick={handleSaveCharge}
-              >
-                Save Change
-              </Button>
-            </div>
             <div className={styles.statsRow}>
               <Stat icon={WalletCards} label="Final Amount" value={money(calculation.finalAmount)} tone="purple" />
               <Stat icon={CreditCard} label="Paid Amount" value={money(data.paid_amount)} tone="green" />
@@ -496,9 +545,16 @@ const OutstandingCalculationModal = ({ open, onClose, data, onSaved }) => {
           </section>
 
           <section className={styles.sectionCard}>
-            <h3>
-              <CalendarDays size={19} /> Save as Installment
-            </h3>
+            <div className={styles.sectionHeader}>
+              <h3>
+                <CalendarDays size={19} /> Save as Installment
+              </h3>
+              <div className={styles.actionRow}>
+                <Button className={styles.btnReset} icon={<RotateCcw size={17} />} onClick={resetInstallment}>
+                  Reset
+                </Button>
+              </div>
+            </div>
             <div className={styles.installmentGrid}>
               <div>
                 <InputLabel>Date</InputLabel>
@@ -510,6 +566,7 @@ const OutstandingCalculationModal = ({ open, onClose, data, onSaved }) => {
                   allowClear
                   showSearch
                   optionFilterProp="label"
+                  popupMatchSelectWidth={false}
                   placeholder="Select book"
                   value={book}
                   options={bookOptions}
@@ -546,6 +603,7 @@ const OutstandingCalculationModal = ({ open, onClose, data, onSaved }) => {
                   allowClear
                   showSearch
                   optionFilterProp="label"
+                  popupMatchSelectWidth={false}
                   placeholder="Select other party"
                   value={otherParty}
                   options={partyOptions}
@@ -561,11 +619,6 @@ const OutstandingCalculationModal = ({ open, onClose, data, onSaved }) => {
                   onChange={(e) => setDescription(e.target.value)}
                 />
               </div>
-            </div>
-            <div className={styles.actionRow}>
-              <Button className={styles.btnReset} icon={<RotateCcw size={17} />} onClick={resetInstallment}>
-                Reset
-              </Button>
             </div>
           </section>
 

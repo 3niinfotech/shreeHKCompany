@@ -1915,14 +1915,15 @@ const StoneHistory = () => {
     );
 
     const displayedHistoryRows = React.useMemo(() => {
-        if (!oldHistoryRows || !oldHistoryRows.length) return historyRows;
+        const revCurrent = [...(historyRows || [])].reverse();
+        if (!oldHistoryRows || !oldHistoryRows.length) return revCurrent;
         return [
-            ...historyRows,
+            ...revCurrent,
             {
                 key: '__old_history_section_header__',
                 isOldHistoryHeader: true,
             },
-            ...oldHistoryRows,
+            ...[...oldHistoryRows].reverse(),
         ];
     }, [historyRows, oldHistoryRows]);
 
@@ -2636,7 +2637,7 @@ const StoneHistory = () => {
 
                         <Table
                             className="stone-history-popup-table"
-                            dataSource={popupData.history || []}
+                            dataSource={[...(popupData.history || [])].reverse()}
                             rowKey={(r, i) => r.id || `${r.action}-${r.date}-${i}`}
                             size="small"
                             pagination={false}

@@ -209,6 +209,7 @@ reportRouter.post("/report/outstanding", authenticateToken, async (req, res) => 
                          AND (o.deleted = 0 OR o.deleted IS NULL)
                          AND o.type IN ('sale', 'export')
                          AND o.status IN ('on_sale', 'on_export')
+                         AND o.due_amount > 0
                          ${userFilter}
                          ${party} ${invoice} ${dateFilter}
                          ${saleGroupBy}`;
@@ -232,6 +233,7 @@ reportRouter.post("/report/outstanding", authenticateToken, async (req, res) => 
                          WHERE o.company = ?
                          AND o.inward_type IN ('purchase', 'import')
                          AND (o.deleted = 0 OR o.deleted IS NULL)
+                         AND o.due_amount > 0
                          ${userFilter}
                          ${party} ${invoice} ${dateFilter}
                          ORDER BY o.date DESC, o.id DESC`;
@@ -261,7 +263,7 @@ reportRouter.post("/report/outstanding", authenticateToken, async (req, res) => 
 
 
 reportRouter.post("/report/outstandingRecords", authenticateToken, async (req, res) => {
-  const companyId = buildUserContext(req).companyId;
+  const companyId = await resolveReportCompanyId(req);
   if (!companyId || companyId <= 0) {
     return res.status(404).json({ status: false, message: "No records found" });
   }
@@ -331,7 +333,7 @@ reportRouter.post("/report/outstandingRecords", authenticateToken, async (req, r
         LEFT JOIN dai_party p ON (t.party = CAST(p.id AS CHAR) OR t.party = p.name) AND p.company = ?
         LEFT JOIN dai_party p2 ON (t.other_party = CAST(p2.id AS CHAR) OR t.other_party = p2.name) AND p2.company = ?
         LEFT JOIN acc_subgroup sg ON t.under_subgroup = sg.id AND (sg.company = ? OR sg.company IS NULL)
-        WHERE (t.deleted = 0 OR t.deleted IS NULL) AND t.company = ? ${idQuery}
+        WHERE (t.is_deleted = 0 OR t.is_deleted IS NULL) AND (t.deleted = 0 OR t.deleted IS NULL) AND t.company = ? ${idQuery}
         ORDER BY t.date ASC, t.id ASC`;
 
       connection.query(pquery, [companyId, companyId, companyId, companyId, id], (error, pdata) => {
@@ -364,7 +366,7 @@ const getOutstandingTable = (type) => {
 
 // Update only the header discount/charge values for one outstanding entry.
 reportRouter.post("/report/outstanding/charge", authenticateToken, async (req, res) => {
-  const companyId = buildUserContext(req).companyId;
+  const companyId = await resolveReportCompanyId(req);
   if (!companyId || companyId <= 0) return res.status(404).json({ status: false, message: "Entry not found" });
 
   const { id, type } = req.body || {};
@@ -404,7 +406,7 @@ reportRouter.post("/report/outstanding/charge", authenticateToken, async (req, r
 
 // Add one payment installment and keep the outstanding header totals in sync.
 reportRouter.post("/report/outstanding/installment", authenticateToken, async (req, res) => {
-  const companyId = buildUserContext(req).companyId;
+  const companyId = await resolveReportCompanyId(req);
   if (!companyId || companyId <= 0) return res.status(400).json({ status: false, message: "Valid entry and amount are required" });
 
   const {

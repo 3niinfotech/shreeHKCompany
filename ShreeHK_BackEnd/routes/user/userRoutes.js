@@ -14,7 +14,7 @@ const { getRollCompanyIds } = require("../../tenantHelper.js");
 const { verifyAndMigratePassword } = require("../../services/passwordService.js");
 const userRouter = express.Router();
 
-const SECRET_KEY = process.env.JWT_SECRET || 'NitechDigitalServices';
+const { JWT_SECRET: SECRET_KEY } = require('../../config/jwt.js');
 
 const getClientIp = (req) => {
   const forwarded = req.headers["x-forwarded-for"];

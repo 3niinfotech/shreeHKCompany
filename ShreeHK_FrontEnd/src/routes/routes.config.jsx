@@ -1,6 +1,7 @@
 import React from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { ROLE_ACCESS } from "./routeAcl";
+import { hiddenFeatures } from "../pages/accounting/hiddenFeatures";
 
 const Login = React.lazy(() => import("../pages/auth/Login"));
 
@@ -76,6 +77,7 @@ const ExpanseTableData = React.lazy(() => import("../pages/accounting/FormTable/
 const AdvanceTableData = React.lazy(() => import("../pages/accounting/FormTable/AdvanceTableData"));
 const AccGroup = React.lazy(() => import("../pages/accounting/AccGroup"));
 const AccSubgroup = React.lazy(() => import("../pages/accounting/AccSubgroup"));
+const AccountingHome = React.lazy(() => import("../pages/accounting/AccountingHome"));
 
 // --- 6. REPORTS DROPDOWN PAGE ---
 const TransactionReport = React.lazy(() => import("../pages/reports/TransactionReport"));
@@ -268,6 +270,7 @@ export const allProtectedRoutes = [
       },
       { path: "/accounting/my-balance", name: "My Balance", element: <MyBalance />, permissionKey: "accounting.my_balance" },
       { path: "/accounting/account-transaction", name: "Transactions", element: <Transaction />, permissionKey: "accounting.transactions" },
+      { path: "/accounting/gateway", name: "Gateway of Accounting", element: <AccountingHome />, permissionKey: "accounting.reports_view" },
       {
         name: "Party",
         path: "/accounting/party-menu",
@@ -283,6 +286,45 @@ export const allProtectedRoutes = [
           { path: "/accounting/group", name: "Group", element: <AccGroup />, permissionKey: "accounting.group" },
           { path: "/accounting/subgroup", name: "Sub Group", element: <AccSubgroup />, permissionKey: "accounting.subgroup" },
         ],
+      },
+      {
+        name: "Vouchers",
+        path: "/accounting/vouchers-menu",
+        children: [
+          { path: "/accounting/gateway/v_receipt", viewKey: "v_receipt", name: "Receipt (F6)", element: <AccountingHome />, permissionKey: "accounting.vouchers_view" },
+          { path: "/accounting/gateway/v_payment", viewKey: "v_payment", name: "Payment (F5)", element: <AccountingHome />, permissionKey: "accounting.vouchers_view" },
+          { path: "/accounting/gateway/v_contra", viewKey: "v_contra", name: "Contra (F4)", element: <AccountingHome />, permissionKey: "accounting.vouchers_view" },
+          { path: "/accounting/gateway/v_journal", viewKey: "v_journal", name: "Journal (F7)", element: <AccountingHome />, permissionKey: "accounting.vouchers_view" },
+          { path: "/accounting/gateway/v_sales", viewKey: "v_sales", name: "Sales (F8)", element: <AccountingHome />, permissionKey: "accounting.vouchers_view" },
+          { path: "/accounting/gateway/v_purchase", viewKey: "v_purchase", name: "Purchase (F9)", element: <AccountingHome />, permissionKey: "accounting.vouchers_view" },
+          { path: "/accounting/gateway/v_list", viewKey: "v_list", name: "Voucher List", element: <AccountingHome />, permissionKey: "accounting.vouchers_view" },
+        ].filter((item) => !hiddenFeatures.includes(item.viewKey)),
+      },
+      {
+        name: "Books & Reports",
+        path: "/accounting/books-reports-menu",
+        children: [
+          { path: "/accounting/gateway/trial_balance", viewKey: "trial_balance", name: "Trial Balance", element: <AccountingHome />, permissionKey: "accounting.reports_view" },
+          { path: "/accounting/gateway/profit_loss", viewKey: "profit_loss", name: "Profit & Loss", element: <AccountingHome />, permissionKey: "accounting.reports_view" },
+          { path: "/accounting/gateway/balance_sheet", viewKey: "balance_sheet", name: "Balance Sheet", element: <AccountingHome />, permissionKey: "accounting.reports_view" },
+          { path: "/accounting/gateway/party_ledger", viewKey: "party_ledger", name: "Party Ledger", element: <AccountingHome />, permissionKey: "accounting.reports_view" },
+          { path: "/accounting/gateway/day_book", viewKey: "day_book", name: "Day Book", element: <AccountingHome />, permissionKey: "accounting.reports_view" },
+          { path: "/accounting/gateway/cash_bank", viewKey: "cash_bank", name: "Cash & Bank Book", element: <AccountingHome />, permissionKey: "accounting.reports_view" },
+          { path: "/accounting/gateway/ageing", viewKey: "ageing", name: "Ageing Report", element: <AccountingHome />, permissionKey: "accounting.reports_view" },
+          { path: "/accounting/gateway/stock_val", viewKey: "stock_val", name: "Stock Valuation", element: <AccountingHome />, permissionKey: "accounting.reports_view" },
+        ].filter((item) => !hiddenFeatures.includes(item.viewKey)),
+      },
+      {
+        name: "GST & Utilities",
+        path: "/accounting/gst-utilities-menu",
+        children: [
+          { path: "/accounting/gateway/gst_hsn", viewKey: "gst_hsn", name: "GST / GSTR-1 & 3B", element: <AccountingHome />, permissionKey: "accounting.reports_view" },
+          { path: "/accounting/gateway/tds_tcs", viewKey: "tds_tcs", name: "TDS / TCS & ITC", element: <AccountingHome />, permissionKey: "accounting.reports_view" },
+          { path: "/accounting/gateway/currency", viewKey: "currency", name: "Currency & FX", element: <AccountingHome />, permissionKey: "accounting.reports_view" },
+          { path: "/accounting/gateway/period_lock", viewKey: "period_lock", name: "Period Lock & Cash Closing", element: <AccountingHome />, permissionKey: "accounting.reports_view" },
+          { path: "/accounting/gateway/cheque_pdc", viewKey: "cheque_pdc", name: "Cheque & Bank Recon", element: <AccountingHome />, permissionKey: "accounting.reports_view" },
+          { path: "/accounting/gateway/posting_logs", viewKey: "posting_logs", name: "Stock Posting & Logs", element: <AccountingHome />, permissionKey: "accounting.reports_view" },
+        ].filter((item) => !hiddenFeatures.includes(item.viewKey)),
       },
     ]
   },

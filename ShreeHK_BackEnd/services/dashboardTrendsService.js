@@ -387,12 +387,14 @@ async function getCaratBalanceSeries(
     return null;
   }
 
+  const keys = buildPeriodKeys(from, to, grain);
   const hasMovement = rows.some(
     (row) => Number(row.increase) || Number(row.decrease)
   );
-  if (!hasMovement) return null;
-
-  const keys = buildPeriodKeys(from, to, grain);
+  if (!hasMovement) {
+    const flatVal = Number(currentCarat) || 0;
+    return keys.map((period) => ({ period, carat: flatVal }));
+  }
   const { values, trustworthy } = walkBalanceBackwards(
     currentCarat,
     keys,

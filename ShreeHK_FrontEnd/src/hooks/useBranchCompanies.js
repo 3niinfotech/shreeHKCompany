@@ -33,12 +33,11 @@ export default function useBranchCompanies() {
   const { data, isLoading, refetch, isFetching, isError, error } = useFetchApi(
     "branchCompanies",
     ENDPOINTS.portal.branchCompanies,
-    {},
+    { branchId: Number(branchId) || undefined },
     "GET",
     {
       enabled: Boolean(Number(sessionCompanyId) > 0 || Number(branchId) > 0),
-      staleTime: 0,
-      refetchOnMount: "always",
+      staleTime: 60 * 1000,
     }
   );
 

@@ -62,6 +62,7 @@ const MemoConvertModal = ({
 }) => {
   const [rows, setRows] = useState([]);
   const [narration, setNarration] = useState("");
+  const [returnDate, setReturnDate] = useState(() => dayjs());
   const [header, setHeader] = useState({
     invoice: "",
     reference: "",
@@ -308,14 +309,23 @@ const MemoConvertModal = ({
   };
 
   useEffect(() => {
-    if (!open || !productIds?.length) {
-      setRows([]);
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      if (!open || !productIds?.length) {
+        setRows([]);
+        setNarration("");
+        setReturnDate(dayjs());
+        return;
+      }
+      setRows(buildRows());
       setNarration("");
-      return;
-    }
-    setRows(buildRows());
-    setNarration("");
-    if (isMemoHeader) resetHeaderFromRecord();
+      setReturnDate(dayjs());
+      if (isMemoHeader) resetHeaderFromRecord();
+    });
+    return () => {
+      cancelled = true;
+    };
     // branchCompanyOptions / incrementData: refresh header when options or next invoice load
   }, [open, productIds, products, isMemoHeader, isPurchaseReturn, record, branchCompanyOptions, incrementData]);
 
@@ -325,10 +335,17 @@ const MemoConvertModal = ({
     if (!base?.isValid()) return;
     const days = Number(header.terms) || 0;
     const nextDue = base.add(days, "day");
-    setHeader((prev) => {
-      if (prev.duedate && dayjs(prev.duedate).isSame(nextDue, "day")) return prev;
-      return { ...prev, duedate: nextDue };
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setHeader((prev) => {
+        if (prev.duedate && dayjs(prev.duedate).isSame(nextDue, "day")) return prev;
+        return { ...prev, duedate: nextDue };
+      });
     });
+    return () => {
+      cancelled = true;
+    };
   }, [header.date, header.terms, isMemoHeader, open]);
 
   const handleReset = () => {
@@ -396,10 +413,17 @@ const MemoConvertModal = ({
 
   useEffect(() => {
     if (!isSale || !onPayment) return;
-    setPayment((prev) => ({
-      ...prev,
-      paid_amount: Number(discountCalc.finalAmount.toFixed(2)),
-    }));
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setPayment((prev) => ({
+        ...prev,
+        paid_amount: Number(discountCalc.finalAmount.toFixed(2)),
+      }));
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [discountCalc.finalAmount, onPayment, isSale]);
 
   const handleOk = () => {
@@ -461,6 +485,7 @@ const MemoConvertModal = ({
       party: isMemoHeader ? header.party : record?.party,
       operating_company_id: isMemoHeader ? header.operating_company_id : undefined,
       narretion: narration,
+      ...(!isMemoHeader ? { return_date: returnDate?.format?.("YYYY-MM-DD") ?? dayjs().format("YYYY-MM-DD") } : {}),
     };
 
     if (isPurchase) {
@@ -1066,6 +1091,16 @@ const MemoConvertModal = ({
                   />
                 </div>
               </div>
+            </div>
+          ) : isReturnMode ? (
+            <div style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 8 }}>
+              <label className={styles.memoConvertLbl}>Return Date</label>
+              <DatePicker
+                value={returnDate}
+                onChange={(d) => setReturnDate(d || dayjs())}
+                format="YYYY-MM-DD"
+                allowClear={false}
+              />
             </div>
           ) : null}
         </div>

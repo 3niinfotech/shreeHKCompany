@@ -260,6 +260,15 @@ const StoneUpdate = () => {
                             <Row gutter={[24, 24]}>
                                 <SelectField name="group_type" label="Stone Type" options={stoneTypeOptions} />
                                 <SelectField name="category" label="Category" options={categories} isCategory />
+                                <SelectField
+                                    name="stone_type"
+                                    label="Growth Type"
+                                    options={[
+                                        { label: "Unspecified", value: "" },
+                                        { label: "Natural", value: "NATURAL" },
+                                        { label: "Lab-grown", value: "LAB_GROWN" },
+                                    ]}
+                                />
                             </Row>
                         </div>
                     </Form>

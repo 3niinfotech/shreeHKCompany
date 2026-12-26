@@ -3,7 +3,8 @@ import { flushSync } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { SelectionContext } from "./SelectionContext";
 import { SkuLink } from "../../hooks/useSkuModalAction";
-import { Button, ConfigProvider, Dropdown, Tag, Form, Input, Select, Space } from "antd";
+import { Button, ConfigProvider, Dropdown, Tag, Form, Input, Select, Space, Tooltip } from "antd";
+import dayjs from "dayjs";
 import { toastSuccess, toastWarning, toastInfo, toastApiSuccess, toastApiError } from "../../utils/toastNotify";
 import { DownOutlined, DownloadOutlined, ReloadOutlined } from "@ant-design/icons";
 import InventorySmartSearch from "../../components/inventory/InventorySmartSearch";
@@ -108,6 +109,8 @@ const mapInventoryProductRow = (item, index, offset = 1, baseIndex = 0) => ({
   groupType: item.group_type, sku: item.sku, lab: item.lab,
   outward: item.outward ?? "",
   hold: item.hold === 1 || item.hold === true || item.hold === "1",
+  holdDate: item.hold_date || item.holdDate || null,
+  holdDescription: item.hold_description || item.holdDescription || "",
   certificate: item.report_no, shape: item.shape, polishPcs: Number(item.onhand_pcs != null && Number(item.onhand_pcs) > 0 ? item.onhand_pcs : item.polish_pcs) || 0, onhandPcs: Number(item.onhand_pcs != null ? item.onhand_pcs : item.polish_pcs) || 0,
   polishCarat: Number(item.onhand_carat != null && Number(item.onhand_carat) > 0 ? item.onhand_carat : item.polish_carat) || 0, onhandCarat: Number(item.onhand_carat != null ? item.onhand_carat : item.polish_carat) || 0,
   memoCarat: Number(item.memo_carat) || 0,
@@ -1356,6 +1359,24 @@ const DiamondInventoryTable = () => {
         getInventoryRowStatus(record).value === String(value).trim().toLowerCase(),
       render: (_, record) => {
         const status = getInventoryRowStatus(record);
+        const formattedHoldDate =
+          status.value === "hold" && record?.holdDate && dayjs(record.holdDate).isValid()
+            ? dayjs(record.holdDate).format("DD-MM-YYYY")
+            : null;
+        const holdTooltip =
+          status.value === "hold"
+            ? [
+                formattedHoldDate ? `Unhold Date: ${formattedHoldDate}` : "On Hold (No expiry date)",
+                record?.holdDescription ? `Note: ${record.holdDescription}` : null,
+              ]
+                .filter(Boolean)
+                .join(" | ")
+            : "";
+        const statusTag = (
+          <Tag color={status.color} style={{ margin: 0, cursor: status.value === "hold" ? "help" : undefined }}>
+            {status.label}
+          </Tag>
+        );
         return (
           <span style={{ display: "inline-flex", alignItems: "center", gap: 5, whiteSpace: "nowrap" }}>
             <Gem
@@ -1363,9 +1384,11 @@ const DiamondInventoryTable = () => {
               aria-label="Natural Diamond"
               style={{ color: "var(--color-primary, #1677ff)", flexShrink: 0 }}
             />
-            <Tag color={status.color} style={{ margin: 0 }}>
-              {status.label}
-            </Tag>
+            {status.value === "hold" ? (
+              <Tooltip title={holdTooltip}>{statusTag}</Tooltip>
+            ) : (
+              statusTag
+            )}
           </span>
         );
       },
@@ -1934,6 +1957,18 @@ const DiamondInventoryTable = () => {
     } else if (key === "changePrice") {
       const ok = await submitChangePrice(selectedRowKeys, values);
       if (!ok) return;
+    } else if (key === "stoneType") {
+      try {
+        await api.post(ENDPOINTS.product.bulkStoneType, {
+          productIds: selectedRowKeys,
+          stone_type: values?.stone_type || null,
+        });
+        toastSuccess(`Updated growth type for ${selectedRowKeys.length} packet(s)`);
+        refetchTable?.();
+      } catch (err) {
+        toastError(err?.response?.data?.message || "Failed to update growth type");
+        return;
+      }
     } else if (key === "labelA4") {
       const diaPair = resolveDiaPair({ appliedFilters });
       const ok = await printLabelA4(selectedRowKeys, values, { diaPair });

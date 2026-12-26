@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
+    "test:accounting": "node scripts/tests/run_all.js",
     "dev": "nodemon index.js",
     "start": "node index.js",
     "hold-cron": "node jobs/holdCron.js",

@@ -53,7 +53,6 @@ const SCROLL_LIMIT = 20;
 
 export const defaultProductColumns = [
   { title: 'Sr No', key: 'srNo', width: 70, align: 'center', render: (_, __, index) => index + 1 },
-  { title: 'Parent SKU', dataIndex: 'parent_sku', key: 'parent_sku', width: 120, render: (v, row) => v || row.parent_sku || '-' },
   { title: 'SKU', dataIndex: 'sku', key: 'sku', width: 120, render: (text, record) => <SkuLink sku={text} record={record} /> },
   { title: 'Pcs', dataIndex: 'polish_pcs', key: 'polish_pcs', width: 60, align: 'center', render: (v, row) => (v != null ? Number(v) : (row.pcs ?? row.purchase_pcs ?? row.rought_pcs ?? 0)) },
   { title: 'Carat', dataIndex: 'polish_carat', key: 'polish_carat', width: 90, align: 'center', render: (v, row) => { const c = v != null && v !== '' ? Number(v) : (row.purchase_carat ?? row.carat ?? row.rought_carat); return c != null && !isNaN(c) ? Number(c).toFixed(2) : '-'; } },
@@ -1455,6 +1454,7 @@ const TransactionStockTemplate = ({
             products: payload.products,
             record: payload.record,
             narretion: payload.narretion,
+            return_date: payload.return_date,
           }
           : payload;
       const ok = await postAction(endpoint, body);
@@ -1705,17 +1705,46 @@ const TransactionStockTemplate = ({
     return null;
   };
 
-  const mainColumns = [
-    {
-      title: 'Entry No',
-      dataIndex: 'entryno',
-      key: 'entryno',
-      width: actions.entryWidth || 110,
-      render: (val, record) => {
-        const entry = String(val ?? record?.id ?? '').trim();
-        return <Text strong style={{ whiteSpace: 'nowrap' }}>{entry ? `#${entry}` : '—'}</Text>;
-      },
+  const entryColumn = {
+    title: 'Entry No',
+    dataIndex: 'entryno',
+    key: 'entryno',
+    width: actions.entryWidth || 110,
+    render: (val, record) => {
+      const entry = String(val ?? record?.id ?? '').trim();
+      return <Text strong style={{ whiteSpace: 'nowrap' }}>{entry ? `#${entry}` : '—'}</Text>;
     },
+  };
+
+  const invoiceColumn = {
+    title: stockType === 'sale' ? 'Invoice No' : 'Invoice',
+    dataIndex: 'invoiceno',
+    key: 'invoiceno',
+    width: actions.invoiceWidth || 130,
+    ellipsis: true,
+    render: (v, record) => {
+      if (!v) return '-';
+      return (
+        <a
+          href={`#invoice-${v}`}
+          role="button"
+          className={styles.invoice}
+          style={{ fontWeight: 600, textDecoration: 'none' }}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openInvoice(record);
+          }}
+          title={`View Invoice ${v}`}
+        >
+          {v}
+        </a>
+      );
+    },
+  };
+
+  const mainColumns = [
+    stockType === 'sale' ? invoiceColumn : entryColumn,
     {
       title: isInterTransfer ? 'From Company' : 'Company',
       key: 'company',
@@ -1836,32 +1865,7 @@ const TransactionStockTemplate = ({
         return record.party || '-';
       },
     },
-    {
-      title: 'Invoice',
-      dataIndex: 'invoiceno',
-      key: 'invoiceno',
-      width: actions.invoiceWidth || 130,
-      ellipsis: true,
-      render: (v, record) => {
-        if (!v) return '-';
-        return (
-          <a
-            href={`#invoice-${v}`}
-            role="button"
-            className={styles.invoice}
-            style={{ fontWeight: 600, textDecoration: 'none' }}
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              openInvoice(record);
-            }}
-            title={`View Invoice ${v}`}
-          >
-            {v}
-          </a>
-        );
-      },
-    },
+    ...(stockType === 'sale' ? [] : [invoiceColumn]),
     {
       title: 'Reference',
       dataIndex: 'reference',
@@ -1978,7 +1982,7 @@ const TransactionStockTemplate = ({
                   }}
                 >
                   <RollbackOutlined />
-                  {displayType === 'export' ? 'Sale Return' : (actions.returnBtnText || 'Return')}
+                  {displayType === 'export' ? (actions.returnBtnText || 'Sale Return') : (actions.returnBtnText || 'Return')}
                 </button>
               )}
               {actions.showMemoToSale && (
@@ -2030,7 +2034,7 @@ const TransactionStockTemplate = ({
                   }}
                 >
                   <ExportOutlined />
-                  To Export
+                  {actions.toExportBtnText || 'To Export'}
                 </button>
               )}
               {actions.showToPurchase && displayType === 'import' && (

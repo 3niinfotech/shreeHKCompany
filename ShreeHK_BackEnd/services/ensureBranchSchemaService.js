@@ -8,7 +8,6 @@ const { metaQuery } = require("../tenantHelper.js");
 
 const DEFAULT_BRANCHES = [
   { name: "HK", shortcutName: "HK" },
-  { name: "Dubai", shortcutName: "UAE" },
 ];
 
 const metaExec = (sql, values = []) =>
@@ -141,9 +140,9 @@ const ensureBranchSchema = async () => {
       });
       if (match?.id) {
         targetId = match.id;
-      } else if (!company.branch_id && dubaiBranch?.id) {
-        // Leftover demo/unassigned tenant → Dubai (UAE)
-        targetId = dubaiBranch.id;
+      } else if (!company.branch_id && hkBranch?.id) {
+        // Unassigned tenant → HK
+        targetId = hkBranch.id;
       }
     }
 

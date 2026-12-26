@@ -36,9 +36,9 @@ const InMemoStock = () => (
       printType: 'purchase',
       typeWidth: 110,
       referenceWidth: 80,
-      entryWidth: 80,
+      entryWidth: 120,
       partyWidth: 160,
-      invoiceWidth: 120,
+      invoiceWidth: 90,
       dateWidth: 85,
     }}
   />

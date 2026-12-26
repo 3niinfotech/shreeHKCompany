@@ -8,10 +8,10 @@ import TaskHeaderButton from "../sub_component/TaskHeaderButton";
 import NavBar from "./NavBar";
 import SkuActionModal from "../../hooks/useSkuModalAction";
 import styles from "../../assets/scss/layout/header.module.scss";
-import { Link, useNavigate, useLocation } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Gem, Menu, Wifi, WifiOff, RefreshCw, CheckCircle2, Database, Boxes, FileCheck, Send, ShoppingCart, ShoppingBag, Package, FlaskConical, ArrowLeftRight, Import } from "lucide-react";
 import useAuthStore from "../../store/Auth.Store";
-import logo from "../../assets/loader/softWare_Header_white.svg";
+// import logo from "../../assets/loader/softWare_Header_white.svg";
 import { PAUSE_BACKGROUND_API } from "../../api/pauseBackgroundApi";
 import { prefetchRoute } from "../../routes/routePrefetch";
 import { normalizeHexColor } from "../../utils/colorUtils";
@@ -158,6 +158,18 @@ const Header = ({
   const offlineTimerRef = useRef(null);
   const reconnectTimerRef = useRef(null);
   const authCompanyName = useAuthStore((s) => s.companyName);
+  const branchName = useAuthStore((s) => s.branchName);
+  const branchShortcut = useAuthStore((s) => s.branchShortcut);
+  const yearLabel = useAuthStore((s) => s.yearLabel);
+  const activeBranchLabel = useMemo(() => {
+    const label = (branchName || branchShortcut || "").trim();
+    return label || null;
+  }, [branchName, branchShortcut]);
+  const headerSessionLabel = useMemo(() => {
+    return [activeBranchLabel, authCompanyName ? String(authCompanyName).trim() : null, yearLabel ? String(yearLabel).trim() : null]
+      .filter(Boolean)
+      .join(" | ");
+  }, [activeBranchLabel, authCompanyName, yearLabel]);
   const companyColorCode = useAuthStore((s) => s.companyColorCode);
   const branchColorCode = useAuthStore((s) => s.branchColorCode);
   const activeHeaderBgColor = useMemo(
@@ -165,6 +177,7 @@ const Header = ({
     [bgColor, customBgColor, branchColorCode, companyColorCode]
   );
 
+  /* Brand logo helpers commented out while logo is commented
   const displayFullName = useMemo(() => {
     return (authCompanyName && String(authCompanyName).trim()) || "ShreeHK International";
   }, [authCompanyName]);
@@ -191,6 +204,7 @@ const Header = ({
   // Shortcut only in dashboard; in web view, do not show company name
   const isDashboard = location.pathname === "/dashboard" || location.pathname === "/";
   const companyName = isDashboard ? displayShortName : null;
+  */
 
   const checkServerHealth = async () => {
     if (!navigator.onLine) {
@@ -364,14 +378,21 @@ const Header = ({
           )}
 
           {!hideLogo && (
-            <Link to="/dashboard" className={styles.logoLink} title={displayFullName}>
-              <span className={styles.logoIcon}>
-                {/* <Gem size={20} strokeWidth={2.2} /> */}
-                <img src={logo} alt="logo" className={styles.logoImage} />
-              </span>
-              {companyName ? "" : null}
-              {/*<span className={styles.logoText}>{companyName}</span> */}
-            </Link>
+            <>
+              {/* Brand logo commented out per user request
+              <Link to="/dashboard" className={styles.logoLink} title={displayFullName}>
+                <span className={styles.logoIcon}>
+                  <img src={logo} alt="logo" className={styles.logoImage} />
+                </span>
+                {companyName ? "" : null}
+              </Link>
+              */}
+              {headerSessionLabel && (
+                <Link to="/dashboard" className={styles.branchBadge} title={headerSessionLabel} style={{ textDecoration: "none" }}>
+                  {headerSessionLabel}
+                </Link>
+              )}
+            </>
           )}
 
           <div className={styles.headerSearch}>
@@ -398,6 +419,7 @@ const Header = ({
                 icon={<Boxes size={20} />}
                 className={`${styles.topQuickBtn} ${styles.myInventoryBtn}`}
                 onMouseEnter={() => prefetchHeaderRoute(HEADER_QUICK_ROUTES.inventory)}
+                onMouseDown={() => prefetchHeaderRoute(HEADER_QUICK_ROUTES.inventory)}
                 onFocus={() => prefetchHeaderRoute(HEADER_QUICK_ROUTES.inventory)}
                 onClick={() => {
                   prefetchHeaderRoute(HEADER_QUICK_ROUTES.inventory);
@@ -412,6 +434,7 @@ const Header = ({
                 icon={<ShoppingBag size={20} />}
                 className={`${styles.topQuickBtn} ${styles.outMemoBtn}`}
                 onMouseEnter={() => prefetchHeaderRoute(HEADER_QUICK_ROUTES.purchase)}
+                onMouseDown={() => prefetchHeaderRoute(HEADER_QUICK_ROUTES.purchase)}
                 onFocus={() => prefetchHeaderRoute(HEADER_QUICK_ROUTES.purchase)}
                 onClick={() => {
                   prefetchHeaderRoute(HEADER_QUICK_ROUTES.purchase);
@@ -426,6 +449,7 @@ const Header = ({
                 icon={<Import size={20} />}
                 className={`${styles.topQuickBtn} ${styles.importBtn}`}
                 onMouseEnter={() => prefetchHeaderRoute(HEADER_QUICK_ROUTES.import)}
+                onMouseDown={() => prefetchHeaderRoute(HEADER_QUICK_ROUTES.import)}
                 onFocus={() => prefetchHeaderRoute(HEADER_QUICK_ROUTES.import)}
                 onClick={() => {
                   prefetchHeaderRoute(HEADER_QUICK_ROUTES.import);
@@ -440,6 +464,7 @@ const Header = ({
                 icon={<FileCheck size={20} />}
                 className={`${styles.topQuickBtn} ${styles.inMemoBtn}`}
                 onMouseEnter={() => prefetchHeaderRoute(HEADER_QUICK_ROUTES.inMemo)}
+                onMouseDown={() => prefetchHeaderRoute(HEADER_QUICK_ROUTES.inMemo)}
                 onFocus={() => prefetchHeaderRoute(HEADER_QUICK_ROUTES.inMemo)}
                 onClick={() => {
                   prefetchHeaderRoute(HEADER_QUICK_ROUTES.inMemo);
@@ -454,6 +479,7 @@ const Header = ({
                 icon={<Send size={20} />}
                 className={`${styles.topQuickBtn} ${styles.purchaseBtn}`}
                 onMouseEnter={() => prefetchHeaderRoute(HEADER_QUICK_ROUTES.outMemo)}
+                onMouseDown={() => prefetchHeaderRoute(HEADER_QUICK_ROUTES.outMemo)}
                 onFocus={() => prefetchHeaderRoute(HEADER_QUICK_ROUTES.outMemo)}
                 onClick={() => {
                   prefetchHeaderRoute(HEADER_QUICK_ROUTES.outMemo);
@@ -468,6 +494,7 @@ const Header = ({
                 icon={<FlaskConical size={20} />}
                 className={`${styles.topQuickBtn} ${styles.labBtn}`}
                 onMouseEnter={() => prefetchHeaderRoute(HEADER_QUICK_ROUTES.lab)}
+                onMouseDown={() => prefetchHeaderRoute(HEADER_QUICK_ROUTES.lab)}
                 onFocus={() => prefetchHeaderRoute(HEADER_QUICK_ROUTES.lab)}
                 onClick={() => {
                   prefetchHeaderRoute(HEADER_QUICK_ROUTES.lab);
@@ -482,6 +509,7 @@ const Header = ({
                 icon={<ShoppingCart size={20} />}
                 className={`${styles.topQuickBtn} ${styles.saleBtn}`}
                 onMouseEnter={() => prefetchHeaderRoute(HEADER_QUICK_ROUTES.sale)}
+                onMouseDown={() => prefetchHeaderRoute(HEADER_QUICK_ROUTES.sale)}
                 onFocus={() => prefetchHeaderRoute(HEADER_QUICK_ROUTES.sale)}
                 onClick={() => {
                   prefetchHeaderRoute(HEADER_QUICK_ROUTES.sale);
@@ -496,6 +524,7 @@ const Header = ({
                 icon={<Package size={20} />}
                 className={`${styles.topQuickBtn} ${styles.consignBtn}`}
                 onMouseEnter={() => prefetchHeaderRoute(HEADER_QUICK_ROUTES.outMemo)}
+                onMouseDown={() => prefetchHeaderRoute(HEADER_QUICK_ROUTES.outMemo)}
                 onFocus={() => prefetchHeaderRoute(HEADER_QUICK_ROUTES.outMemo)}
                 onClick={() => {
                   prefetchHeaderRoute(HEADER_QUICK_ROUTES.outMemo);

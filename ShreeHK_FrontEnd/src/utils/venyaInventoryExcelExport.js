@@ -249,9 +249,9 @@ const getBaseUrl = () => {
   return "http://localhost:5173";
 };
 
-const buildVenyaFileName = () => {
+const buildVenyaFileName = (prefix = "Export") => {
   const now = new Date();
-  return `Export ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}.xlsx`;
+  return `${prefix} ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}.xlsx`;
 };
 
 const triggerFileDownload = (buffer, fileName) => {
@@ -759,7 +759,8 @@ export const exportVenyaInventoryExcel = async ({
   ];
 
   // Write Excel file buffer and trigger download
-  const fileName = buildVenyaFileName();
+  const fileNamePrefix = mode === "export" ? "Customer Export" : mode === "iExport" ? "I.Export" : "Export";
+  const fileName = buildVenyaFileName(fileNamePrefix);
   const buffer = await workbook.xlsx.writeBuffer();
   triggerFileDownload(buffer, fileName);
 

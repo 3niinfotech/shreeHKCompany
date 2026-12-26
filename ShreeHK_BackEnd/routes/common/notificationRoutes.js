@@ -13,7 +13,7 @@ notificationRouter.use(express.json());
 
 const DEFAULT_LIMIT = 12;
 const MAX_LIMIT = 50;
-const SECRET_KEY = process.env.JWT_SECRET || "NitechDigitalServices";
+const { JWT_SECRET: SECRET_KEY } = require("../../config/jwt.js");
 
 const toPositiveInt = (value, fallback) => {
   const parsed = Number(value);
