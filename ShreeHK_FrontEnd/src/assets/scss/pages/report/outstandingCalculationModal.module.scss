@@ -50,10 +50,15 @@
 }
 
 .modalHeader {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
   align-items: center;
   gap: 12px;
+  padding: 2px 0 8px;
   margin-bottom: 8px;
+  background: var(--color-bg-card, #ffffff);
 
   .headerIcon {
     display: grid;
@@ -125,7 +130,7 @@
 
   span {
     display: block;
-    color: var(--color-text-muted);
+    color: #1f2937;
     font-size: 12px;
     font-weight: 500;
   }
@@ -335,9 +340,6 @@
   display: flex;
   justify-content: flex-end;
   gap: 12px;
-  border-top: 1px dashed var(--color-border);
-  margin-top: 20px;
-  padding-top: 16px;
 
   :global(.ant-btn) {
     border-radius: 8px;

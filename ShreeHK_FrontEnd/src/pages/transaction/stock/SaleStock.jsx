@@ -35,7 +35,7 @@ const SaleStock = () => (
       referenceWidth: 80,
       entryWidth: 80,
       partyWidth: 160,
-      invoiceWidth: 90,
+      invoiceWidth: 120,
       dateWidth: 85,
     }}
   />
