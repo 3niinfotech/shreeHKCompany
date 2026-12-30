@@ -418,6 +418,8 @@ async function createVoucherInTx(q, data, companyId, fyId, userId, { alterOfVouc
         bankDate: data.bankDate || null,
         narration: data.narration,
         invoiceNo: data.invoiceNo || null,
+        auditPartyName: data.auditPartyName || null,
+        supplierInvoiceDate: data.supplierInvoiceDate || null,
         status: voucherStatus,
         referenceVoucherId: data.referenceVoucherId || null,
         alterOfVoucherId: alterOfVoucherId || null,

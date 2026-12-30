@@ -224,12 +224,25 @@ async function getLedgerDrilldown(companyId, ledgerId, fyId, fromDate = null, to
     const dr = toCents(v.debit);
     const cr = toCents(v.credit);
     runningCents = subCents(addCents(runningCents, dr), cr);
+    const opp = Array.isArray(v.opposite_entries)
+      ? v.opposite_entries.map((o) => ({
+          ledger_id: o.ledger_id,
+          ledger_name: o.ledger_name,
+          debit: Number(o.debit || 0),
+          credit: Number(o.credit || 0),
+        }))
+      : [];
+    const particulars = opp.length === 1 ? opp[0].ledger_name : opp.length > 1 ? "(as per details)" : v.narration || "-";
     return {
       voucher_id: v.voucher_id,
       date: v.date,
       voucher_no: v.voucher_no,
       voucher_type: v.voucher_type,
       narration: v.narration || "",
+      invoice_no: v.invoice_no || "",
+      audit_party_name: v.audit_party_name || "",
+      particulars,
+      opposite_entries: opp,
       status: v.status,
       debit: centsToNumber(dr),
       credit: centsToNumber(cr),

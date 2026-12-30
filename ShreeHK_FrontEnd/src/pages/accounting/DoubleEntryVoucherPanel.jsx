@@ -79,6 +79,13 @@ const DoubleEntryVoucherPanel = ({ initialMode = "Receipt", initialTab = "entry"
   const [exportType, setExportType] = useState("LUT_ZERO_RATED");
   const [shippingBillNo, setShippingBillNo] = useState("");
   const [shippingBillDate, setShippingBillDate] = useState(null);
+  const [auditPartyName, setAuditPartyName] = useState("");
+  const [supplierInvNo, setSupplierInvNo] = useState("");
+  const [supplierInvDate, setSupplierInvDate] = useState(null);
+  const [itemName, setItemName] = useState("CUT & POLISH DIAMOND");
+  const [itemQty, setItemQty] = useState(null);
+  const [itemRate, setItemRate] = useState(null);
+  const [itemDiscPct, setItemDiscPct] = useState(0);
 
   if (initialMode && initialMode !== prevInitialMode) {
     setPrevInitialMode(initialMode);
@@ -676,6 +683,15 @@ const DoubleEntryVoucherPanel = ({ initialMode = "Receipt", initialTab = "entry"
           }
         : {}),
       narration,
+      ...((entryMode === "Receipt" || entryMode === "Payment") && auditPartyName.trim()
+        ? { audit_party_name: auditPartyName.trim() }
+        : {}),
+      ...((entryMode === "Sales" || entryMode === "Purchase") && supplierInvNo.trim()
+        ? { invoice_no: supplierInvNo.trim() }
+        : {}),
+      ...(entryMode === "Purchase" && supplierInvDate
+        ? { supplier_invoice_date: supplierInvDate.format("YYYY-MM-DD") }
+        : {}),
       ...(referenceVoucherId && (entryMode === "Credit Note" || entryMode === "Debit Note")
         ? { reference_voucher_id: referenceVoucherId }
         : {}),
@@ -734,6 +750,12 @@ const DoubleEntryVoucherPanel = ({ initialMode = "Receipt", initialTab = "entry"
       setBillRefNo("");
       setTdsSectionCode(undefined);
       setTdsRate(null);
+      setAuditPartyName("");
+      setSupplierInvNo("");
+      setSupplierInvDate(null);
+      setItemQty(null);
+      setItemRate(null);
+      setItemDiscPct(0);
       setFormOpenInList(false);
       refetch();
       refetchBalances();
@@ -901,11 +923,40 @@ const DoubleEntryVoucherPanel = ({ initialMode = "Receipt", initialTab = "entry"
           <div ref={formBodyRef} onKeyDownCapture={handleFormKeyDown}>
           {entryMode === "Journal" ? (
             <>
-              <div style={{ marginBottom: 8 }}>
+              <Space style={{ marginBottom: 8 }} wrap>
                 <Button tabIndex={-1} size="small" icon={<Plus size={14} />} onClick={() => setLines((p) => [...p, emptyLine(Date.now())])}>
                   Add Line
                 </Button>
-              </div>
+                <Button
+                  tabIndex={-1}
+                  size="small"
+                  disabled={totals.diffCents === 0}
+                  onClick={() => {
+                    const fxLedger =
+                      ledgers.find((l) => /bank currency conversion/i.test(l.name || "")) ||
+                      ledgers.find((l) => /exchange gain/i.test(l.name || ""));
+                    if (!fxLedger) {
+                      toastError("Bank Currency Conversion Exp / Exchange Gain-Loss ledger not found");
+                      return;
+                    }
+                    const diffAmt = Number(fromCents(totals.diffCents));
+                    const needDebit = totals.crCents > totals.drCents;
+                    setLines((p) => [
+                      ...p,
+                      {
+                        key: Date.now(),
+                        ledger_id: fxLedger.id,
+                        debit: needDebit ? diffAmt : 0,
+                        credit: needDebit ? 0 : diffAmt,
+                        packet_ref: "",
+                        cert_no: "",
+                      },
+                    ]);
+                  }}
+                >
+                  Auto-Balance FX Diff
+                </Button>
+              </Space>
               <Table
                 size="small"
                 pagination={false}
@@ -980,6 +1031,12 @@ const DoubleEntryVoucherPanel = ({ initialMode = "Receipt", initialTab = "entry"
                   onChange={setCashBankLedgerId}
                 />
                 {renderCurBal(cashBankLedgerId)}
+                <Input
+                  style={{ width: 260 }}
+                  placeholder="Bank / Audit Party Name (optional, e.g. SKSM)"
+                  value={auditPartyName}
+                  onChange={(e) => setAuditPartyName(e.target.value)}
+                />
                 <Button size="small" icon={<Plus size={14} />} onClick={() => setPartyLines((p) => [...p, emptyPartyLine(Date.now())])}>
                   Add {entryMode === "Receipt" ? "Party" : "Party/Expense"} Line
                 </Button>
@@ -1158,6 +1215,22 @@ const DoubleEntryVoucherPanel = ({ initialMode = "Receipt", initialTab = "entry"
 
           {(entryMode === "Sales" || entryMode === "Purchase") ? (
             <Space direction="vertical" style={{ width: "100%" }}>
+              {entryMode === "Purchase" && (
+                <Space wrap>
+                  <Input
+                    style={{ width: 200 }}
+                    placeholder="Supplier Invoice No."
+                    value={supplierInvNo}
+                    onChange={(e) => setSupplierInvNo(e.target.value)}
+                  />
+                  <DatePicker
+                    placeholder="Supplier Inv Date"
+                    value={supplierInvDate}
+                    onChange={setSupplierInvDate}
+                    format="DD-MM-YYYY"
+                  />
+                </Space>
+              )}
               <Space wrap>
                 <Select
                   showSearch
@@ -1195,6 +1268,58 @@ const DoubleEntryVoucherPanel = ({ initialMode = "Receipt", initialTab = "entry"
                 />
                 <InputNumber min={0} precision={2} addonBefore="Taxable" value={gstTaxable} onChange={(v) => setGstTaxable(v || 0)} style={{ width: 170 }} />
                 <InputNumber min={0} max={100} precision={2} addonBefore="GST %" value={gstRate} onChange={(v) => setGstRate(v || 0)} style={{ width: 130 }} />
+              </Space>
+              <Space wrap size="small">
+                <Input
+                  style={{ width: 210 }}
+                  placeholder="Item Name (e.g. CUT & POLISH DIAMOND)"
+                  value={itemName}
+                  onChange={(e) => setItemName(e.target.value)}
+                />
+                <InputNumber
+                  min={0}
+                  precision={2}
+                  addonBefore="Qty (Cts)"
+                  value={itemQty}
+                  style={{ width: 150 }}
+                  onChange={(v) => {
+                    setItemQty(v);
+                    if (v != null && itemRate != null) {
+                      const gross = Number(v) * Number(itemRate);
+                      setGstTaxable(Number((gross * (1 - Number(itemDiscPct || 0) / 100)).toFixed(2)));
+                    }
+                  }}
+                />
+                <InputNumber
+                  min={0}
+                  precision={2}
+                  addonBefore="Rate"
+                  value={itemRate}
+                  style={{ width: 145 }}
+                  onChange={(v) => {
+                    setItemRate(v);
+                    if (itemQty != null && v != null) {
+                      const gross = Number(itemQty) * Number(v);
+                      setGstTaxable(Number((gross * (1 - Number(itemDiscPct || 0) / 100)).toFixed(2)));
+                    }
+                  }}
+                />
+                <InputNumber
+                  min={0}
+                  max={100}
+                  precision={2}
+                  addonBefore="Disc %"
+                  value={itemDiscPct}
+                  style={{ width: 120 }}
+                  onChange={(v) => {
+                    const disc = v || 0;
+                    setItemDiscPct(disc);
+                    if (itemQty != null && itemRate != null) {
+                      const gross = Number(itemQty) * Number(itemRate);
+                      setGstTaxable(Number((gross * (1 - disc / 100)).toFixed(2)));
+                    }
+                  }}
+                />
               </Space>
               {entryMode === "Sales" && (
                 <Space wrap>

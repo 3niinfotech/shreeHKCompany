@@ -123,26 +123,52 @@ const PartyLedgerPanel = () => {
   };
 
   const columns = [
-    { title: "Date", dataIndex: "date", key: "date", width: 110 },
-    { title: "Type", dataIndex: "voucher_type", key: "voucher_type", width: 110 },
+    { title: "Date", dataIndex: "date", key: "date", width: 105 },
     {
-      title: "Voucher No",
+      title: "Particulars",
+      key: "particulars",
+      render: (_, r) => (
+        <div>
+          <div style={{ fontWeight: 500 }}>
+            {r.particulars || r.narration || "-"}
+            {r.audit_party_name ? (
+              <Tag color="purple" style={{ marginLeft: 8, fontSize: 11 }}>
+                Bank/Audit: {r.audit_party_name}
+              </Tag>
+            ) : null}
+          </div>
+          {Array.isArray(r.opposite_entries) && r.opposite_entries.length > 1 ? (
+            <div style={{ fontSize: 11, color: "#4b5563", marginTop: 2 }}>
+              {r.opposite_entries.map((op, idx) => (
+                <div key={`${op.ledger_id}-${idx}`}>
+                  {Number(op.debit || 0) > 0 ? "Dr" : "Cr"} {op.ledger_name}:{" "}
+                  {fmt(Number(op.debit || 0) > 0 ? op.debit : op.credit)}
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {r.narration ? <div style={{ fontSize: 11, color: "#6b7280" }}>{r.narration}</div> : null}
+        </div>
+      ),
+    },
+    { title: "Vch Type", dataIndex: "voucher_type", key: "voucher_type", width: 105 },
+    {
+      title: "Vch No.",
       dataIndex: "voucher_no",
       key: "voucher_no",
-      width: 150,
+      width: 140,
       render: (val, row) => (
         <Button type="link" size="small" style={{ padding: 0 }} onClick={() => openVoucherDrill(row.voucher_id)}>
           {val}
         </Button>
       ),
     },
-    { title: "Narration", dataIndex: "narration", key: "narration", ellipsis: true },
-    { title: "Debit", dataIndex: "debit", key: "debit", width: 120, align: "right", render: (v) => fmt(v) },
-    { title: "Credit", dataIndex: "credit", key: "credit", width: 120, align: "right", render: (v) => fmt(v) },
+    { title: "Debit", dataIndex: "debit", key: "debit", width: 115, align: "right", render: (v) => fmt(v) },
+    { title: "Credit", dataIndex: "credit", key: "credit", width: 115, align: "right", render: (v) => fmt(v) },
     {
       title: "Running Balance",
       key: "running_balance",
-      width: 150,
+      width: 145,
       align: "right",
       render: (_, r) => (
         <Tag color={r.running_side === "Dr" ? "blue" : "green"}>

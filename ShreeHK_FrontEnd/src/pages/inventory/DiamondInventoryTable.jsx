@@ -1395,6 +1395,11 @@ const DiamondInventoryTable = () => {
     },
     {
       title: "SKU", key: "sku", dataIndex: "sku", width: 100, ellipsis: true, align: "center",
+      sorter: (a, b) =>
+        String(a.sku || "").localeCompare(String(b.sku || ""), undefined, {
+          numeric: true,
+          sensitivity: "base",
+        }),
       render: (text, record) => <SkuLink sku={text} record={record} />,
     },
     {

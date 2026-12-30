@@ -129,7 +129,8 @@ async function getLedgerVouchers(companyId, ledgerId, fyId, fromDate = null, toD
 
   const vouchers = await queryAsync(
     `SELECT v.id AS voucher_id, v.date, v.voucher_no, v.voucher_type, v.narration, v.status,
-            ve.debit, ve.credit
+            v.invoice_no, v.audit_party_name,
+            ve.id AS entry_id, ve.debit, ve.credit
      FROM acc_voucher_entry ve
      INNER JOIN acc_voucher v ON v.id = ve.voucher_id AND v.company = ve.company AND v.is_deleted = 0 AND v.status IN ('POSTED', 'REVERSED')
      WHERE ve.company = ? AND ve.ledger_id = ? AND ve.is_deleted = 0${vWhere}
@@ -137,11 +138,38 @@ async function getLedgerVouchers(companyId, ledgerId, fyId, fromDate = null, toD
     vParams
   );
 
+  const voucherIds = [...new Set(vouchers.map((v) => v.voucher_id))];
+  const allEntriesByVoucher = new Map();
+  if (voucherIds.length) {
+    const placeholders = voucherIds.map(() => "?").join(",");
+    const entryRows = await queryAsync(
+      `SELECT ve.id AS entry_id, ve.voucher_id, ve.ledger_id, l.name AS ledger_name, ve.debit, ve.credit
+       FROM acc_voucher_entry ve
+       INNER JOIN acc_ledgers l ON l.id = ve.ledger_id AND l.company_id = ve.company
+       WHERE ve.company = ? AND ve.is_deleted = 0 AND ve.voucher_id IN (${placeholders})
+       ORDER BY ve.id ASC`,
+      [companyId, ...voucherIds]
+    );
+    for (const er of entryRows) {
+      if (!allEntriesByVoucher.has(er.voucher_id)) allEntriesByVoucher.set(er.voucher_id, []);
+      allEntriesByVoucher.get(er.voucher_id).push(er);
+    }
+  }
+
+  const enrichedVouchers = vouchers.map((v) => {
+    const allLines = allEntriesByVoucher.get(v.voucher_id) || [];
+    const oppositeEntries = allLines.filter((line) => Number(line.entry_id) !== Number(v.entry_id));
+    return {
+      ...v,
+      opposite_entries: oppositeEntries,
+    };
+  });
+
   return {
     ledger: ledRows[0],
     preDebit,
     preCredit,
-    vouchers,
+    vouchers: enrichedVouchers,
   };
 }
 

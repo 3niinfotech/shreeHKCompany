@@ -82,7 +82,7 @@ const AccGroup = () => {
     setEditGroup(null);
     groupForm.resetFields();
     groupForm.setFieldsValue({ parent_id: parentId || undefined, nature: parentNature });
-    groupModal.open();
+    groupModal.openModal();
   };
 
   const openEditGroup = (node) => {
@@ -92,7 +92,7 @@ const AccGroup = () => {
       parent_id: node.parent_id || undefined,
       nature: node.nature,
     });
-    groupModal.open();
+    groupModal.openModal();
   };
 
   const handleSaveGroup = () => {
@@ -107,7 +107,7 @@ const AccGroup = () => {
         {
           onSuccess: () => {
             toastSuccess(editGroup ? "Group updated" : "Group created");
-            groupModal.close();
+            groupModal.closeModal();
             refetchGroups();
           },
           onError: (err) => toastError(err?.response?.data?.error || err?.message || "Failed to save group"),
@@ -120,7 +120,7 @@ const AccGroup = () => {
     setEditLedger(null);
     ledgerForm.resetFields();
     ledgerForm.setFieldsValue({ opening_type: "dr", opening_amount: 0 });
-    ledgerModal.open();
+    ledgerModal.openModal();
   };
 
   const openEditLedger = (row) => {
@@ -143,7 +143,7 @@ const AccGroup = () => {
       bank_ifsc: row.bank_ifsc || "",
       bank_branch: row.bank_branch || "",
     });
-    ledgerModal.open();
+    ledgerModal.openModal();
   };
 
   const handleSaveLedger = () => {
@@ -171,7 +171,7 @@ const AccGroup = () => {
         {
           onSuccess: () => {
             toastSuccess(editLedger ? "Ledger updated" : "Ledger created");
-            ledgerModal.close();
+            ledgerModal.closeModal();
             refetchLedgers();
           },
           onError: (err) => toastError(err?.response?.data?.error || err?.message || "Failed to save ledger"),
@@ -187,7 +187,7 @@ const AccGroup = () => {
       deleteGroup(row.id, {
         onSuccess: () => {
           toastSuccess("Group deleted");
-          deleteModal.close();
+          deleteModal.closeModal();
           refetchGroups();
         },
         onError: (err) => toastError(err?.response?.data?.error || "Cannot delete group"),
@@ -196,7 +196,7 @@ const AccGroup = () => {
       deleteLedger(row.id, {
         onSuccess: () => {
           toastSuccess("Ledger deleted");
-          deleteModal.close();
+          deleteModal.closeModal();
           refetchLedgers();
         },
         onError: (err) => toastError(err?.response?.data?.error || "Cannot delete ledger"),
@@ -230,7 +230,7 @@ const AccGroup = () => {
                 icon={<Trash2 size={13} />}
                 onClick={() => {
                   setDeleteTarget({ kind: "group", row: node });
-                  deleteModal.open();
+                  deleteModal.openModal();
                 }}
               />
             ) : null}
@@ -339,7 +339,7 @@ const AccGroup = () => {
                 onEdit={canWriteLedgers ? openEditLedger : undefined}
                 onDelete={canWriteLedgers ? (row) => {
                   setDeleteTarget({ kind: "ledger", row });
-                  deleteModal.open();
+                  deleteModal.openModal();
                 } : undefined}
                 extraHeaderActions={
                   <Button icon={<ReloadOutlined />} onClick={() => refetchLedgers()} loading={ledgersLoading} />
@@ -352,8 +352,8 @@ const AccGroup = () => {
 
       <BaseModal
         title={editGroup ? "Edit Account Group" : "Add Account Group"}
-        isOpen={groupModal.isOpen}
-        onClose={groupModal.close}
+        isOpen={groupModal.open}
+        onClose={groupModal.closeModal}
         onSave={handleSaveGroup}
         loading={savingGroup}
         width={480}
@@ -387,8 +387,8 @@ const AccGroup = () => {
 
       <BaseModal
         title={editLedger ? "Edit Ledger" : "Add Ledger"}
-        isOpen={ledgerModal.isOpen}
-        onClose={ledgerModal.close}
+        isOpen={ledgerModal.open}
+        onClose={ledgerModal.closeModal}
         onSave={handleSaveLedger}
         loading={savingLedger}
         width={500}
@@ -474,8 +474,8 @@ const AccGroup = () => {
       />
 
       <ConfirmDeleteModal
-        isOpen={deleteModal.isOpen}
-        onClose={deleteModal.close}
+        isOpen={deleteModal.open}
+        onClose={deleteModal.closeModal}
         onConfirm={handleConfirmDelete}
         loading={deletingGroup || deletingLedger}
         itemName={deleteTarget?.row?.name || ""}

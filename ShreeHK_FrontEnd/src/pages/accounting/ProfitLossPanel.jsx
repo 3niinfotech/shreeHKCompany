@@ -67,8 +67,12 @@ const ProfitLossPanel = () => {
   const [incExpandedKeys, setIncExpandedKeys] = useState([]);
 
   useEffect(() => {
-    setExpExpandedKeys(detailed ? collectTreeKeys(data?.expense_tree || []) : []);
-    setIncExpandedKeys(detailed ? collectTreeKeys(data?.income_tree || []) : []);
+    setExpExpandedKeys(
+      detailed ? [...collectTreeKeys(data?.trading_expense_tree || data?.expense_tree || []), ...collectTreeKeys(data?.pl_expense_tree || [])] : []
+    );
+    setIncExpandedKeys(
+      detailed ? [...collectTreeKeys(data?.trading_income_tree || data?.income_tree || []), ...collectTreeKeys(data?.pl_income_tree || [])] : []
+    );
   }, [detailed, data]);
 
   useEffect(() => {
@@ -231,21 +235,72 @@ const ProfitLossPanel = () => {
           />
         )}
 
-        <Row gutter={12}>
+        <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 6, color: "#0f766e" }}>Trading Account (Direct / Gross Profit)</div>
+        <Row gutter={12} style={{ marginBottom: 16 }}>
           <Col xs={24} lg={12}>
-            <div style={{ fontWeight: 600, marginBottom: 6 }}>Expenses</div>
+            <div style={{ fontWeight: 600, marginBottom: 6 }}>Purchase &amp; Direct Expenses</div>
             <Table
               size="small"
               rowKey="key"
               loading={loading}
-              dataSource={data?.expense_tree || []}
+              dataSource={data?.trading_expense_tree || []}
               columns={columns}
               pagination={false}
               expandable={{ expandedRowKeys: expExpandedKeys, onExpandedRowsChange: setExpExpandedKeys }}
               summary={() =>
                 s ? (
                   <Table.Summary.Row style={{ fontWeight: 700, background: "#f8fafc" }}>
-                    <Table.Summary.Cell index={0}>Total Expenses</Table.Summary.Cell>
+                    <Table.Summary.Cell index={0}>
+                      Purchase ({fmt(s.purchase)}) + Direct Exp ({fmt(s.direct_expenses)})
+                    </Table.Summary.Cell>
+                    <Table.Summary.Cell index={1} align="right">
+                      {fmt((Number(s.purchase || 0) + Number(s.direct_expenses || 0)))}
+                    </Table.Summary.Cell>
+                  </Table.Summary.Row>
+                ) : null
+              }
+            />
+          </Col>
+          <Col xs={24} lg={12}>
+            <div style={{ fontWeight: 600, marginBottom: 6 }}>Sales &amp; Direct Incomes</div>
+            <Table
+              size="small"
+              rowKey="key"
+              loading={loading}
+              dataSource={data?.trading_income_tree || []}
+              columns={columns}
+              pagination={false}
+              expandable={{ expandedRowKeys: incExpandedKeys, onExpandedRowsChange: setIncExpandedKeys }}
+              summary={() =>
+                s ? (
+                  <Table.Summary.Row style={{ fontWeight: 700, background: "#f8fafc" }}>
+                    <Table.Summary.Cell index={0}>
+                      Gross Profit {s.gross_profit < 0 ? "(Loss)" : ""}
+                    </Table.Summary.Cell>
+                    <Table.Summary.Cell index={1} align="right">{fmt(s.gross_profit)}</Table.Summary.Cell>
+                  </Table.Summary.Row>
+                ) : null
+              }
+            />
+          </Col>
+        </Row>
+
+        <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 6, color: "#0f766e" }}>Profit &amp; Loss Account (Indirect)</div>
+        <Row gutter={12}>
+          <Col xs={24} lg={12}>
+            <div style={{ fontWeight: 600, marginBottom: 6 }}>Indirect &amp; Other Expenses</div>
+            <Table
+              size="small"
+              rowKey="key"
+              loading={loading}
+              dataSource={data?.pl_expense_tree || data?.expense_tree || []}
+              columns={columns}
+              pagination={false}
+              expandable={{ expandedRowKeys: expExpandedKeys, onExpandedRowsChange: setExpExpandedKeys }}
+              summary={() =>
+                s ? (
+                  <Table.Summary.Row style={{ fontWeight: 700, background: "#f8fafc" }}>
+                    <Table.Summary.Cell index={0}>Total All Expenses</Table.Summary.Cell>
                     <Table.Summary.Cell index={1} align="right">{fmt(s.total_expense)}</Table.Summary.Cell>
                   </Table.Summary.Row>
                 ) : null
@@ -253,19 +308,19 @@ const ProfitLossPanel = () => {
             />
           </Col>
           <Col xs={24} lg={12}>
-            <div style={{ fontWeight: 600, marginBottom: 6 }}>Income</div>
+            <div style={{ fontWeight: 600, marginBottom: 6 }}>Indirect &amp; Other Incomes</div>
             <Table
               size="small"
               rowKey="key"
               loading={loading}
-              dataSource={data?.income_tree || []}
+              dataSource={data?.pl_income_tree || data?.income_tree || []}
               columns={columns}
               pagination={false}
               expandable={{ expandedRowKeys: incExpandedKeys, onExpandedRowsChange: setIncExpandedKeys }}
               summary={() =>
                 s ? (
                   <Table.Summary.Row style={{ fontWeight: 700, background: "#f8fafc" }}>
-                    <Table.Summary.Cell index={0}>Total Income</Table.Summary.Cell>
+                    <Table.Summary.Cell index={0}>Total All Income</Table.Summary.Cell>
                     <Table.Summary.Cell index={1} align="right">{fmt(s.total_income)}</Table.Summary.Cell>
                   </Table.Summary.Row>
                 ) : null

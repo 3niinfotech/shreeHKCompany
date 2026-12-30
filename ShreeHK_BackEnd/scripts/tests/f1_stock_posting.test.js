@@ -95,7 +95,7 @@ async function runF1Tests() {
     check("11_MEMO_SKIPPED", Boolean(rMemo?.skipped));
 
     // 12. Date outside FY skipped
-    const inOfy = await q("INSERT INTO dai_inward (company, inward_type, party, date, final_amount, entryno) VALUES (?, 'purchase', ?, '2019-05-01', 500, 'F1-OFY')", [cidA, compA.suppPartyId]);
+    const inOfy = await q("INSERT INTO dai_inward (company, inward_type, party, date, final_amount, entryno) VALUES (?, 'purchase', ?, '2099-05-01', 500, 'F1-OFY')", [cidA, compA.suppPartyId]);
     const rOfy = await helper.runInTransaction((txQ) => stockPostingService.postInward(txQ, { inwardId: inOfy.insertId, companyId: cidA, userId: 1 }));
     check("12_OUTSIDE_FY_SKIPPED", Boolean(rOfy?.skipped));
 

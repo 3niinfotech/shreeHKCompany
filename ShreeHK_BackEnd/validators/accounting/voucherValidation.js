@@ -105,6 +105,11 @@ function validateVoucherPayload(body = {}) {
 
   const refId = body.reference_voucher_id != null && body.reference_voucher_id !== "" ? parseInt(body.reference_voucher_id, 10) : null;
   const invoiceNo = body.invoice_no != null ? String(body.invoice_no).trim().slice(0, 80) || null : null;
+  const auditPartyName = body.audit_party_name != null ? String(body.audit_party_name).trim().slice(0, 255) || null : null;
+  const supplierInvoiceDate = body.supplier_invoice_date != null && body.supplier_invoice_date !== "" ? String(body.supplier_invoice_date).trim().slice(0, 10) : null;
+  if (supplierInvoiceDate && !/^\d{4}-\d{2}-\d{2}$/.test(supplierInvoiceDate)) {
+    return { ok: false, error: "Invalid supplier_invoice_date (expected YYYY-MM-DD)" };
+  }
   const dueDate = body.due_date != null && body.due_date !== "" ? String(body.due_date).trim().slice(0, 10) : null;
   if (dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
     return { ok: false, error: "Invalid due_date (expected YYYY-MM-DD)" };
@@ -137,6 +142,8 @@ function validateVoucherPayload(body = {}) {
       isPdc,
       narration: body.narration != null ? String(body.narration).trim() : "",
       invoiceNo,
+      auditPartyName,
+      supplierInvoiceDate,
       referenceVoucherId: Number.isFinite(refId) && refId > 0 ? refId : null,
       entries: normalized,
       ...(gstTax ? { gstTax } : {}),

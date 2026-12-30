@@ -62,10 +62,10 @@ async function getCompanyGroupsForLookup(companyId, qFn) {
   );
 }
 
-async function insertVoucher({ companyId, voucherType, voucherNo, fyId, date, dueDate = null, bankDate = null, narration, invoiceNo = null, status = "POSTED", referenceVoucherId, alterOfVoucherId = null, sourceTable, sourceId, isReversal, createdBy, gstMeta = null, tdsMeta = null }, qFn) {
+async function insertVoucher({ companyId, voucherType, voucherNo, fyId, date, dueDate = null, bankDate = null, narration, invoiceNo = null, auditPartyName = null, supplierInvoiceDate = null, status = "POSTED", referenceVoucherId, alterOfVoucherId = null, sourceTable, sourceId, isReversal, createdBy, gstMeta = null, tdsMeta = null }, qFn) {
   const res = await qFn(
-    `INSERT INTO acc_voucher (company, voucher_type, voucher_no, fy_id, date, due_date, bank_date, narration, invoice_no, status, reference_voucher_id, alter_of_voucher_id, source_table, source_id, is_reversal, created_by, taxable_amount, hsn_code, gst_rate, cgst_amount, sgst_amount, igst_amount, roundoff_amount, is_export, export_type, shipping_bill_no, shipping_bill_date, tds_tcs_type, tds_tcs_section, tds_tcs_rate, tds_tcs_amount, is_deleted)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+    `INSERT INTO acc_voucher (company, voucher_type, voucher_no, fy_id, date, due_date, bank_date, narration, invoice_no, audit_party_name, supplier_invoice_date, status, reference_voucher_id, alter_of_voucher_id, source_table, source_id, is_reversal, created_by, taxable_amount, hsn_code, gst_rate, cgst_amount, sgst_amount, igst_amount, roundoff_amount, is_export, export_type, shipping_bill_no, shipping_bill_date, tds_tcs_type, tds_tcs_section, tds_tcs_rate, tds_tcs_amount, is_deleted)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
     [
       companyId,
       voucherType,
@@ -76,6 +76,8 @@ async function insertVoucher({ companyId, voucherType, voucherNo, fyId, date, du
       bankDate || null,
       narration || null,
       invoiceNo || null,
+      auditPartyName || null,
+      supplierInvoiceDate || null,
       status || "POSTED",
       referenceVoucherId || null,
       alterOfVoucherId || null,

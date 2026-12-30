@@ -66,18 +66,33 @@ async function getProfitAndLoss(companyId, fyId, fromDate = null, toDate = null,
   const totalExpenseCents = subCents(toCents(expenseNature?.period_debit || 0), toCents(expenseNature?.period_credit || 0));
 
   const salesCents = findTopGroupAmount(incomeTree, "Sales Accounts");
+  const directIncCents = findTopGroupAmount(incomeTree, "Direct Incomes");
+  const indirectIncCents = findTopGroupAmount(incomeTree, "Indirect Incomes");
   const purchaseCents = findTopGroupAmount(expenseTree, "Purchase Accounts");
   const directExpCents = findTopGroupAmount(expenseTree, "Direct Expenses");
   const indirectExpCents = findTopGroupAmount(expenseTree, "Indirect Expenses");
 
-  const grossProfitCents = subCents(salesCents, addCents(purchaseCents, directExpCents));
+  const isTradingExp = (n) => ["purchase accounts", "direct expenses"].includes(String(n.name || "").trim().toLowerCase());
+  const isTradingInc = (n) => ["sales accounts", "direct incomes"].includes(String(n.name || "").trim().toLowerCase());
+  const tradingExpenseTree = expenseTree.filter(isTradingExp);
+  const plExpenseTree = expenseTree.filter((n) => !isTradingExp(n));
+  const tradingIncomeTree = incomeTree.filter(isTradingInc);
+  const plIncomeTree = incomeTree.filter((n) => !isTradingInc(n));
+
+  const grossProfitCents = subCents(addCents(salesCents, directIncCents), addCents(purchaseCents, directExpCents));
   const netProfitCents = subCents(totalIncomeCents, totalExpenseCents);
 
   return {
     income_tree: incomeTree,
     expense_tree: expenseTree,
+    trading_income_tree: tradingIncomeTree,
+    trading_expense_tree: tradingExpenseTree,
+    pl_income_tree: plIncomeTree,
+    pl_expense_tree: plExpenseTree,
     summary: {
       sales: centsToNumber(salesCents),
+      direct_incomes: centsToNumber(directIncCents),
+      indirect_incomes: centsToNumber(indirectIncCents),
       purchase: centsToNumber(purchaseCents),
       direct_expenses: centsToNumber(directExpCents),
       indirect_expenses: centsToNumber(indirectExpCents),
