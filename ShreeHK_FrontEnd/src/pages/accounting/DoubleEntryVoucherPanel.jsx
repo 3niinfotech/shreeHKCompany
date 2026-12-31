@@ -1002,6 +1002,7 @@ const DoubleEntryVoucherPanel = ({ initialMode = "Receipt", initialTab = "entry"
                           placeholder="Select Ledger"
                           value={r.ledger_id}
                           options={entryMode === "Receipt" ? partyOptions : paymentTargetOptions}
+                          popupMatchSelectWidth={false}
                           onChange={(v) => setPartyLines((p) => p.map((x) => (x.key === r.key ? { ...x, ledger_id: v } : x)))}
                         />
                         {renderCurBal(r.ledger_id)}
@@ -1064,6 +1065,7 @@ const DoubleEntryVoucherPanel = ({ initialMode = "Receipt", initialTab = "entry"
                 placeholder={entryMode === "Credit Note" ? "Party Ledger (Cr)" : "Party Ledger (Dr)"}
                 value={notePartyLedgerId}
                 options={partyOptions}
+                popupMatchSelectWidth={false}
                 onChange={setNotePartyLedgerId}
               />
               {renderCurBal(notePartyLedgerId)}
@@ -1125,6 +1127,7 @@ const DoubleEntryVoucherPanel = ({ initialMode = "Receipt", initialTab = "entry"
                 placeholder="Broker Ledger (Cr)"
                 value={notePartyLedgerId}
                 options={partyOptions}
+                popupMatchSelectWidth={false}
                 onChange={setNotePartyLedgerId}
               />
               <InputNumber
@@ -1166,6 +1169,7 @@ const DoubleEntryVoucherPanel = ({ initialMode = "Receipt", initialTab = "entry"
                   placeholder={entryMode === "Sales" ? "Customer (Dr)" : "Supplier (Cr)"}
                   value={notePartyLedgerId}
                   options={partyOptions}
+                  popupMatchSelectWidth={false}
                   onChange={setNotePartyLedgerId}
                 />
                 {renderCurBal(notePartyLedgerId)}

@@ -31,6 +31,7 @@ import ConvertToExportModal from '../../../components/transaction/stock/ConvertT
 import TransactionInvoicePreviewModal from '../../../components/transaction/invoice/TransactionInvoicePreviewModal';
 import AdvancedFilterPanel, { FilterField, filterPanelStyles } from '../../../components/common/filters/AdvancedFilterPanel';
 import PageHeroHeader from '../../../components/common/PageHeroHeader';
+import CompanyCodeBadge from '../../../components/common/CompanyCodeBadge';
 import { FileTextOutlined } from '@ant-design/icons';
 import useAuthStore from '../../../store/Auth.Store';
 import useBranchCompanies from '../../../hooks/useBranchCompanies';
@@ -142,6 +143,8 @@ const TransactionStockTemplate = ({
     const map = new Map();
     (branchCompanies || []).forEach((c) => {
       map.set(Number(c.value), {
+        id: Number(c.value),
+        value: Number(c.value),
         name: c.name || '',
         code: c.code || '',
         label: c.label || c.name || '',
@@ -166,24 +169,44 @@ const TransactionStockTemplate = ({
   const isPurchaseInterTransfer = Boolean(
     isInterTransfer &&
     (queryKey === 'INTER_TRANSFER_PURCHASE' ||
+      queryKey === 'INTER_TRANSFER_IN_MEMO' ||
       title === 'Inter Transfer Purchase' ||
-      (typeof window !== 'undefined' && window.location.pathname.includes('/inter-transfer/purchase')))
+      title === 'Inter Transfer In Memo' ||
+      (typeof window !== 'undefined' &&
+        (window.location.pathname.includes('/inter-transfer/purchase') ||
+          window.location.pathname.includes('/inter-transfer/in-memo'))))
   );
 
   const [selectedCompany, setSelectedCompany] = useState(() =>
     !isInterTransfer && defaultCompanyId ? Number(defaultCompanyId) : ''
   );
-  const [fromCompany, setFromCompany] = useState(() =>
-    isInterTransfer && !isPurchaseInterTransfer && defaultCompanyId ? Number(defaultCompanyId) : ''
-  );
-  const [toCompany, setToCompany] = useState(() =>
-    isPurchaseInterTransfer && defaultCompanyId ? Number(defaultCompanyId) : ''
-  );
+  const [fromCompany, setFromCompany] = useState('');
+  const [toCompany, setToCompany] = useState('');
   const initializedCompanyRef = useRef(defaultCompanyId || null);
   const [party, setParty] = useState('');
   const [invoice, setInvoice] = useState(() => (searchParams.get('invoice') || '').trim());
+  const [debouncedInvoice, setDebouncedInvoice] = useState(() => (searchParams.get('invoice') || '').trim());
   const [filterType, setFilterType] = useState(() => (searchParams.get('type') || '').trim());
   const [skuSearch, setSkuSearch] = useState('');
+  const [debouncedSkuSearch, setDebouncedSkuSearch] = useState('');
+
+  useEffect(() => {
+    if (!invoice) {
+      setDebouncedInvoice('');
+      return undefined;
+    }
+    const t = setTimeout(() => setDebouncedInvoice(invoice), 300);
+    return () => clearTimeout(t);
+  }, [invoice]);
+
+  useEffect(() => {
+    if (!skuSearch) {
+      setDebouncedSkuSearch('');
+      return undefined;
+    }
+    const t = setTimeout(() => setDebouncedSkuSearch(skuSearch), 300);
+    return () => clearTimeout(t);
+  }, [skuSearch]);
   const [fromDate, setFromDate] = useState(null);
   const [toDate, setToDate] = useState(null);
   const [page, setPage] = useState(1);
@@ -266,15 +289,11 @@ const TransactionStockTemplate = ({
   useEffect(() => {
     if (defaultCompanyId && initializedCompanyRef.current !== defaultCompanyId) {
       initializedCompanyRef.current = defaultCompanyId;
-      if (isPurchaseInterTransfer) {
-        setToCompany(Number(defaultCompanyId));
-      } else if (isInterTransfer) {
-        setFromCompany(Number(defaultCompanyId));
-      } else {
+      if (!isInterTransfer) {
         setSelectedCompany(Number(defaultCompanyId));
       }
     }
-  }, [defaultCompanyId, isInterTransfer, isPurchaseInterTransfer]);
+  }, [defaultCompanyId, isInterTransfer]);
 
   const isInward =
     (listEndpoint && String(listEndpoint).includes('/inward/')) ||
@@ -308,16 +327,16 @@ const TransactionStockTemplate = ({
       fromCompanyId: fromCompany ? Number(fromCompany) : undefined,
       toCompany: toCompany || '',
       toCompanyId: toCompany ? Number(toCompany) : undefined,
-      invoice: invoice || '',
-      invoiceno: invoice || '',
+      invoice: debouncedInvoice || '',
+      invoiceno: debouncedInvoice || '',
       page: infiniteScroll ? Math.floor(listStart / listLimit) + 1 : page,
       limit: listLimit,
       start: listStart,
       ...listPayload,
       ...(stockType ? { stockType } : {}),
       ...(filterType ? { type: filterType } : {}),
-      ...(showSkuFilter && skuSearch.trim() ? { sku: skuSearch.trim() } : {}),
-      includeProducts: Boolean(showSkuFilter && skuSearch.trim()),
+      ...(showSkuFilter && debouncedSkuSearch.trim() ? { sku: debouncedSkuSearch.trim() } : {}),
+      includeProducts: Boolean(showSkuFilter && debouncedSkuSearch.trim()),
       ...(fromDate ? { fromDate: dayjs(fromDate).format('YYYY-MM-DD') } : {}),
       ...(toDate ? { toDate: dayjs(toDate).format('YYYY-MM-DD') } : {}),
     };
@@ -330,6 +349,7 @@ const TransactionStockTemplate = ({
     selectedCompany,
     party,
     invoice,
+    debouncedInvoice,
     page,
     listLimit,
     listStart,
@@ -339,6 +359,7 @@ const TransactionStockTemplate = ({
     filterType,
     showSkuFilter,
     skuSearch,
+    debouncedSkuSearch,
     fromDate,
     toDate,
   ]);
@@ -347,11 +368,7 @@ const TransactionStockTemplate = ({
   const [actionLoading, setActionLoading] = useState(false);
 
   const { data: companyData } = useFetchApi('GetCompany', ENDPOINTS.company.options);
-  const hasInitialCompanyReady = isPurchaseInterTransfer
-    ? Boolean(toCompany)
-    : isInterTransfer
-      ? Boolean(fromCompany)
-      : Boolean(selectedCompany);
+  const hasInitialCompanyReady = isInterTransfer ? true : Boolean(selectedCompany);
 
   const { data: listData, isLoading, refetch, isFetching } = useFetchApi(
     [queryKey, payload],
@@ -546,6 +563,9 @@ const TransactionStockTemplate = ({
         return false;
       }
       toastApiSuccess(res.data);
+      setChildProductsByGroupId({});
+      inFlightChildRef.current.clear();
+      setExpandedRowKeys([]);
       queryClient.invalidateQueries({
         predicate: (query) => {
           const key = query.queryKey?.[0];
@@ -1451,10 +1471,20 @@ const TransactionStockTemplate = ({
       updateOutwardRecord(payload, {
         onSuccess: (res) => {
           if (res?.status === false) return;
+          setChildProductsByGroupId({});
+          inFlightChildRef.current.clear();
+          setExpandedRowKeys([]);
           queryClient.invalidateQueries({ queryKey: ['GetProductData'] });
           queryClient.invalidateQueries({ queryKey: ['myInventorySummary'] });
           queryClient.invalidateQueries({ queryKey: ['OutwardList'] });
-          queryClient.invalidateQueries({ queryKey: [queryKey] });
+          queryClient.invalidateQueries({
+            predicate: (query) => {
+              const key = query.queryKey?.[0];
+              const queryFirst = Array.isArray(key) ? key[0] : key;
+              const targetFirst = Array.isArray(queryKey) ? queryKey[0] : queryKey;
+              return queryFirst === targetFirst;
+            },
+          });
           queryClient.invalidateQueries({ queryKey: ['StockEditDetails'] });
           queryClient.removeQueries({ queryKey: ['StockEditDetails'] });
           refetch?.();
@@ -1580,6 +1610,9 @@ const TransactionStockTemplate = ({
       onSuccess: (data) => {
         if (data?.status !== false) {
           setAllGroups((prev) => prev.filter((item) => item.id !== recordId));
+          setChildProductsByGroupId({});
+          inFlightChildRef.current.clear();
+          setExpandedRowKeys((prev) => prev.filter((k) => k !== recordId));
         }
         queryClient.invalidateQueries({
           predicate: (query) => {
@@ -1600,32 +1633,53 @@ const TransactionStockTemplate = ({
     });
   };
 
-  const buildGroupColumns = useCallback((group) => [
-    {
-      title: (
-        <Checkbox
-          checked={
-            (group.products || []).length > 0
-            && getSelected(group.id).length === (group.products || []).length
-          }
-          indeterminate={
-            getSelected(group.id).length > 0
-            && getSelected(group.id).length < (group.products || []).length
-          }
-          onChange={(e) => toggleAllInGroup(group.id, group.products || [], e.target.checked)}
-        />
-      ),
-      width: 65,
-      fixed: 'left',
-      render: (_, row) => (
-        <Checkbox
-          checked={getSelected(group.id).includes(row.id)}
-          onChange={(e) => toggleProduct(group.id, row.id, e.target.checked)}
-        />
-      ),
-    },
-    ...productColumns,
-  ], [productColumns, selectedProducts]);
+  const buildGroupColumns = useCallback((group) => {
+    const companyCol = {
+      title: 'Company',
+      key: 'company_code',
+      width: 95,
+      align: 'center',
+      render: (_, row) => {
+        const compId = row.company != null && row.company !== '' ? Number(row.company) : (group.company != null ? Number(group.company) : null);
+        const meta = compId ? companyMetaMap.get(compId) : null;
+        const code = row.company_shortcut || row.company_code || group.company_shortcut || group.company_code || meta?.code || '';
+        const name = row.company_name || group.company_name || meta?.name || '';
+        if (!code && !name) return '-';
+        return <CompanyCodeBadge companyId={compId} code={code || name} name={name} title={name || undefined} style={{ margin: 0 }} />;
+      },
+    };
+    const srIdx = productColumns.findIndex((c) => c.key === 'srNo' || c.key === 'sr' || String(c.title || '').toLowerCase().startsWith('sr'));
+    const colsWithCompany = srIdx >= 0
+      ? [...productColumns.slice(0, srIdx + 1), companyCol, ...productColumns.slice(srIdx + 1)]
+      : [companyCol, ...productColumns];
+
+    return [
+      {
+        title: (
+          <Checkbox
+            checked={
+              (group.products || []).length > 0
+              && getSelected(group.id).length === (group.products || []).length
+            }
+            indeterminate={
+              getSelected(group.id).length > 0
+              && getSelected(group.id).length < (group.products || []).length
+            }
+            onChange={(e) => toggleAllInGroup(group.id, group.products || [], e.target.checked)}
+          />
+        ),
+        width: 65,
+        fixed: 'left',
+        render: (_, row) => (
+          <Checkbox
+            checked={getSelected(group.id).includes(row.id)}
+            onChange={(e) => toggleProduct(group.id, row.id, e.target.checked)}
+          />
+        ),
+      },
+      ...colsWithCompany,
+    ];
+  }, [productColumns, selectedProducts, companyMetaMap]);
 
   const toggleMainRowExpand = useCallback((record) => {
     const key = record?.id;
@@ -1776,6 +1830,14 @@ const TransactionStockTemplate = ({
         return meta;
       }
     }
+    const compact = str.replace(/[^a-z0-9]/g, '');
+    for (const meta of companyMetaMap.values()) {
+      const mCode = (meta.code || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const mName = (meta.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      if ((mCode && compact.includes(mCode)) || (mName && compact === mName)) {
+        return meta;
+      }
+    }
     return null;
   };
 
@@ -1832,9 +1894,13 @@ const TransactionStockTemplate = ({
           const code = meta?.code || (Number(record.party) ? meta?.name : baseName) || '—';
           return (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Tag color="blue" title={baseName || undefined} style={{ fontWeight: 600, margin: 0 }}>
-                {code}
-              </Tag>
+              <CompanyCodeBadge
+                companyId={meta?.value}
+                code={code}
+                name={baseName}
+                title={baseName || undefined}
+                style={{ margin: 0 }}
+              />
               {baseName && baseName !== code && (
                 <span title={baseName}>{baseName}</span>
               )}
@@ -1850,9 +1916,13 @@ const TransactionStockTemplate = ({
         if (isInterTransfer) {
           return (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Tag color="blue" title={baseName || undefined} style={{ fontWeight: 600, margin: 0 }}>
-                {compDisplay}
-              </Tag>
+              <CompanyCodeBadge
+                companyId={compId}
+                code={compDisplay}
+                name={baseName}
+                title={baseName || undefined}
+                style={{ margin: 0 }}
+              />
               {baseName && baseName !== compDisplay && (
                 <span title={baseName}>{baseName}</span>
               )}
@@ -1860,9 +1930,12 @@ const TransactionStockTemplate = ({
           );
         }
         return (
-          <Tag color="blue" title={baseName || undefined} style={{ fontWeight: 600 }}>
-            {compDisplay}
-          </Tag>
+          <CompanyCodeBadge
+            companyId={compId}
+            code={compDisplay}
+            name={baseName}
+            title={baseName || undefined}
+          />
         );
       },
     },
@@ -1897,9 +1970,13 @@ const TransactionStockTemplate = ({
           const code = record.company_shortcut || record.company_code || record.companyShortcut || record.companyCode || meta?.code || '';
           return code ? (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Tag color="blue" title={baseName || undefined} style={{ fontWeight: 600, margin: 0 }}>
-                {code}
-              </Tag>
+              <CompanyCodeBadge
+                companyId={compId}
+                code={code}
+                name={baseName}
+                title={baseName || undefined}
+                style={{ margin: 0 }}
+              />
               {baseName && baseName !== code && (
                 <span title={baseName}>{baseName}</span>
               )}
@@ -1919,9 +1996,13 @@ const TransactionStockTemplate = ({
           const code = meta?.code || '';
           return code ? (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Tag color="blue" title={baseName || undefined} style={{ fontWeight: 600, margin: 0 }}>
-                {code}
-              </Tag>
+              <CompanyCodeBadge
+                companyId={meta?.value}
+                code={code}
+                name={baseName}
+                title={baseName || undefined}
+                style={{ margin: 0 }}
+              />
               {baseName && baseName !== code && (
                 <span title={baseName}>{baseName}</span>
               )}
@@ -2350,6 +2431,7 @@ const TransactionStockTemplate = ({
                 value={party || undefined}
                 onChange={(v) => { setParty(v || ''); resetList(); }}
                 options={partyOptions}
+                popupMatchSelectWidth={false}
                 style={{ borderRadius: 4 }}
                 virtual
               />

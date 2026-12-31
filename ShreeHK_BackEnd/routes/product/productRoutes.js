@@ -423,7 +423,7 @@ productRouter.get("/product/inventory", authenticateToken, async (req, res) => {
   let query = "";
   // Keep full-memo stones visible: polish_carat syncs to onhand (0) while memo_carat holds qty
   const inventoryBaseFrom =
-    ` FROM dai_product p JOIN dai_product_value pv ON p.id = pv.product_id WHERE p.company IN (${companyPlaceholders}) and visibility = 1 and p.polish_carat <> 0`;
+    ` FROM dai_product p JOIN dai_product_value pv ON p.id = pv.product_id WHERE p.company IN (${companyPlaceholders}) and visibility = 1 and (p.polish_carat <> 0 OR COALESCE(p.memo_carat, 0) > 0)`;
   const inventoryBoxParcel =
     " and (p.box_id='' || p.box_id IS NULL) and (p.parcel_id='' || p.parcel_id IS NULL)";
   let outwardScope = " and (p.outward='' || p.outward IS NULL)";

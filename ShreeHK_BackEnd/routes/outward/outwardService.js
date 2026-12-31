@@ -509,10 +509,20 @@ async function validateProductsForMemo(productIds, companyIdOrIds = DEFAULT_COMP
     if (edata.hold == 1) {
       return `SKU ${edata.sku} is on hold`;
     }
-    const onhandCarat =
+    let onhandCarat =
       Number(edata.onhand_carat != null ? edata.onhand_carat : edata.polish_carat) || 0;
-    const onhandPcs =
+    let onhandPcs =
       Number(edata.onhand_pcs != null ? edata.onhand_pcs : edata.polish_pcs) || 0;
+    if (
+      onhandCarat <= 0.0001 &&
+      onhandPcs <= 0 &&
+      !edata.outward &&
+      Number(edata.sold_pcs || 0) === 0 &&
+      Number(edata.memo_pcs || 0) === 0
+    ) {
+      onhandCarat = Number(edata.polish_carat) || 0;
+      onhandPcs = Number(edata.polish_pcs) || 0;
+    }
     if (onhandCarat <= 0.0001 && onhandPcs <= 0) {
       return `SKU ${edata.sku} has no available stock (0 pcs / 0 ct)`;
     }
@@ -540,10 +550,20 @@ async function validateProductsForMemoSale(productIds, companyIdOrIds = DEFAULT_
     if (outward && outward !== "memo" && outward !== "consign") {
       return `SKU ${edata.sku} is already on ${edata.outward}`;
     }
-    const onhandCarat =
+    let onhandCarat =
       Number(edata.onhand_carat != null ? edata.onhand_carat : edata.polish_carat) || 0;
-    const onhandPcs =
+    let onhandPcs =
       Number(edata.onhand_pcs != null ? edata.onhand_pcs : edata.polish_pcs) || 0;
+    if (
+      onhandCarat <= 0.0001 &&
+      onhandPcs <= 0 &&
+      !outward &&
+      Number(edata.sold_pcs || 0) === 0 &&
+      Number(edata.memo_pcs || 0) === 0
+    ) {
+      onhandCarat = Number(edata.polish_carat) || 0;
+      onhandPcs = Number(edata.polish_pcs) || 0;
+    }
     if (outward !== "memo" && onhandCarat <= 0.0001 && onhandPcs <= 0) {
       return `SKU ${edata.sku} has no available stock (0 pcs / 0 ct)`;
     }
@@ -642,7 +662,7 @@ async function sendTo(rawPost, userContext = {}) {
   let transferPayloads = [];
   let toComp = null;
 
-  if (type === "sale") {
+  if (type === "sale" || type === "memo") {
     const qRead = (sql, vals) => helper.query(sql, vals);
     const ph = productIds.map(() => "?").join(",");
     const stoneRows = await qRead(
@@ -706,7 +726,8 @@ async function sendTo(rawPost, userContext = {}) {
           to_company_id: targetCompanyId,
           to_party: toComp.name,
           transfer_date: formatDateOnly(post.date) || formatDateOnly(post.invoicedate) || new Date().toISOString().slice(0, 10),
-          notes: post.narretion || `Direct Sale from Inventory (${fromCompName} -> ${toComp.name})`,
+          transfer_mode: type === "memo" ? "memo" : "sale",
+          notes: post.narretion || `Direct ${type === "memo" ? "Memo" : "Sale"} from Inventory (${fromCompName} -> ${toComp.name})`,
           keepOriginalSku: true,
           items: itemsForSourceComp.map((r) => {
             const stone = stoneRows.find((s) => Number(s.id) === Number(r.id));
@@ -1142,7 +1163,7 @@ async function sendTo(rawPost, userContext = {}) {
       return { Oid, sku, invoiceno: post.invoiceno, transferResults };
     });
 
-    if (type === "sale") {
+    if (type === "sale" || type === "memo") {
       try {
         await helper.notifyStoneSale({
           sellerName: userContext.username,

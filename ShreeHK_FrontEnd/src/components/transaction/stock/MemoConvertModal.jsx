@@ -90,7 +90,8 @@ const MemoConvertModal = ({
   const isSale = mode === "sale";
   const isPurchase = mode === "purchase";
   const isReturnMode = mode === "return";
-  const isPurchaseReturn = isReturnMode && returnVariant === "purchase";
+  const isInMemoReturn = isReturnMode && returnVariant === "in_memo";
+  const isPurchaseReturn = isReturnMode && (returnVariant === "purchase" || returnVariant === "in_memo");
   const isSaleReturn = isReturnMode && returnVariant === "sale";
   const isMemoHeader = isSale || isPurchase;
 
@@ -110,7 +111,7 @@ const MemoConvertModal = ({
     ? "Memo to Sale"
     : isPurchase
       ? "Memo to Purchase"
-      : (isPurchaseReturn ? "Purchase Return" : (isSaleReturn ? "Sale Return" : "Memo Return"));
+      : (isInMemoReturn ? "In Memo Return" : (isPurchaseReturn ? "Purchase Return" : (isSaleReturn ? "Sale Return" : "Memo Return")));
   const recordBadgePrefix = (isPurchase || isPurchaseReturn) ? "Inward" : "Outward";
 
   const { data: companyData } = useFetchApi(
@@ -321,13 +322,25 @@ const MemoConvertModal = ({
       setRows(buildRows());
       setNarration("");
       setReturnDate(dayjs());
-      if (isMemoHeader) resetHeaderFromRecord();
     });
     return () => {
       cancelled = true;
     };
-    // branchCompanyOptions / incrementData: refresh header when options or next invoice load
-  }, [open, productIds, products, isMemoHeader, isPurchaseReturn, record, branchCompanyOptions, incrementData]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, record?.id, productIds]);
+
+  useEffect(() => {
+    if (!open || !isMemoHeader) return undefined;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      resetHeaderFromRecord();
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, isMemoHeader, record?.id, branchCompanyOptions, incrementData]);
 
   useEffect(() => {
     if (!isMemoHeader || !open) return;
@@ -559,11 +572,13 @@ const MemoConvertModal = ({
           ) : (
             <InputNumber
               min={0}
-              max={row.maxPcs}
+              max={row.maxPcs > 0 ? row.maxPcs : undefined}
+              precision={0}
+              changeOnWheel={false}
               value={v}
               size="small"
               style={{ width: "100%" }}
-              onChange={(val) => updateRow(row.id, "polish_pcs", val ?? 0)}
+              onChange={(val) => updateRow(row.id, "polish_pcs", val)}
             />
           ),
       },
@@ -764,6 +779,7 @@ const MemoConvertModal = ({
                         value={header.party}
                         onChange={(v) => setHeader((h) => ({ ...h, party: v }))}
                         placeholder="Select Party"
+                        popupMatchSelectWidth={false}
                       />
                     </div>
                     <div className={`${styles.memoConvertField} ${styles.memoConvertFieldCompany}`}>
@@ -874,6 +890,7 @@ const MemoConvertModal = ({
                       value={header.party}
                       onChange={(v) => setHeader((h) => ({ ...h, party: v }))}
                       placeholder="Select Party"
+                      popupMatchSelectWidth={false}
                     />
                   </div>
                   <div className={`${styles.memoConvertField} ${styles.memoConvertFieldCompany}`}>

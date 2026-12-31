@@ -2,7 +2,8 @@ import React, { useEffect } from "react";
 import { Modal, Form, Input, InputNumber, Select, DatePicker, Row, Col, Button, Typography } from "antd";
 import dayjs from "dayjs";
 import { toast } from "sonner";
-import { getActionTheme, getActionFields } from "./inventoryActionConfig";
+import { getActionTheme, getActionFields, resolveActionVariant } from "./inventoryActionConfig";
+import useBranchCompanies from "../../hooks/useBranchCompanies";
 import styles from "../../assets/scss/components/inventoryBulkActionModal.module.scss";
 
 const { TextArea } = Input;
@@ -18,6 +19,7 @@ const InventoryBulkActionModal = ({
   const [form] = Form.useForm();
   const theme = getActionTheme(actionKey);
   const fields = getActionFields(actionKey);
+  const { options: branchCompanies } = useBranchCompanies();
 
   useEffect(() => {
     if (open) {
@@ -51,8 +53,13 @@ const InventoryBulkActionModal = ({
         return <TextArea rows={field.rows || 3} {...common} />;
       case "number":
         return <InputNumber className="w-100" style={{ width: "100%" }} {...common} />;
-      case "select":
-        return <Select options={field.options} allowClear placeholder={`Select ${field.label}`} />;
+      case "select": {
+        const isLabelCompany = resolveActionVariant(actionKey) === "label" && field.name === "labelType";
+        const selectOptions = isLabelCompany
+          ? (branchCompanies || []).map((c) => ({ label: c.name || c.label, value: c.name || String(c.value) }))
+          : field.options;
+        return <Select options={selectOptions} allowClear showSearch optionFilterProp="label" popupMatchSelectWidth={false} placeholder={`Select ${field.label}`} />;
+      }
       case "date":
         return <DatePicker className="w-100" style={{ width: "100%" }} format="DD-MM-YYYY" />;
       default:

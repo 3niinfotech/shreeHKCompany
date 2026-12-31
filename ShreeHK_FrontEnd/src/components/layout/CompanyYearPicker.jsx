@@ -368,6 +368,7 @@ const CompanyYearPicker = ({ open, onClose, force = false }) => {
         branchShortcut: Data?.branchShortcut || selectedBranch?.shortcutName || selectedBranch?.branchShortcut || selectedBranch?.branchName || null,
         companyLogo: Data?.companyLogo || null,
         companyColorCode: normalizeHexColor(Data?.companyColorCode !== undefined ? Data.companyColorCode : (item?.companyColorCode ?? null)),
+        companyHeaderTextColor: normalizeHexColor(Data?.companyHeaderTextColor !== undefined ? Data.companyHeaderTextColor : (item?.companyHeaderTextColor ?? null)),
         branchColorCode: normalizeHexColor(Data?.branchColorCode !== undefined ? Data.branchColorCode : (selectedBranch?.branchColorCode ?? item?.branchColorCode ?? null)),
       };
       if (newToken) {

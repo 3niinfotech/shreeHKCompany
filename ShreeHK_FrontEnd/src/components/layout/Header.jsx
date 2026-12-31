@@ -15,6 +15,7 @@ import useAuthStore from "../../store/Auth.Store";
 import { PAUSE_BACKGROUND_API } from "../../api/pauseBackgroundApi";
 import { prefetchRoute } from "../../routes/routePrefetch";
 import { normalizeHexColor } from "../../utils/colorUtils";
+import useBranchCompanies from "../../hooks/useBranchCompanies";
 
 const { Header: AntHeader } = Layout;
 
@@ -170,11 +171,22 @@ const Header = ({
       .filter(Boolean)
       .join(" | ");
   }, [activeBranchLabel, authCompanyName, yearLabel]);
+  const companyId = useAuthStore((s) => s.companyId);
   const companyColorCode = useAuthStore((s) => s.companyColorCode);
+  const companyHeaderTextColor = useAuthStore((s) => s.companyHeaderTextColor);
   const branchColorCode = useAuthStore((s) => s.branchColorCode);
+  const { options: branchCompanies } = useBranchCompanies();
+  const activeCompanyMeta = useMemo(
+    () => (branchCompanies || []).find((c) => Number(c.value) === Number(companyId)),
+    [branchCompanies, companyId]
+  );
   const activeHeaderBgColor = useMemo(
-    () => normalizeHexColor(bgColor || customBgColor || branchColorCode || companyColorCode || null),
-    [bgColor, customBgColor, branchColorCode, companyColorCode]
+    () => normalizeHexColor(activeCompanyMeta?.color_code || bgColor || customBgColor || companyColorCode || branchColorCode || null),
+    [activeCompanyMeta, bgColor, customBgColor, branchColorCode, companyColorCode]
+  );
+  const activeHeaderTextColor = useMemo(
+    () => normalizeHexColor(activeCompanyMeta?.header_text_color || companyHeaderTextColor || null),
+    [activeCompanyMeta, companyHeaderTextColor]
   );
 
   /* Brand logo helpers commented out while logo is commented
@@ -346,10 +358,14 @@ const Header = ({
     <div
       className={styles.headerStyle}
       style={
-        activeHeaderBgColor
+        activeHeaderBgColor || activeHeaderTextColor
           ? {
-              "--header-custom-bg": activeHeaderBgColor,
-              backgroundColor: activeHeaderBgColor,
+              ...(activeHeaderBgColor
+                ? { "--header-custom-bg": activeHeaderBgColor, backgroundColor: activeHeaderBgColor }
+                : {}),
+              ...(activeHeaderTextColor
+                ? { "--header-custom-text": activeHeaderTextColor, color: activeHeaderTextColor }
+                : {}),
             }
           : undefined
       }
@@ -357,10 +373,14 @@ const Header = ({
       <AntHeader
         className={`${styles.appHeader} ${hideLogo ? styles.appHeaderCompact : ""}`}
         style={
-          activeHeaderBgColor
+          activeHeaderBgColor || activeHeaderTextColor
             ? {
-                "--header-custom-bg": activeHeaderBgColor,
-                backgroundColor: activeHeaderBgColor,
+                ...(activeHeaderBgColor
+                  ? { "--header-custom-bg": activeHeaderBgColor, backgroundColor: activeHeaderBgColor }
+                  : {}),
+                ...(activeHeaderTextColor
+                  ? { "--header-custom-text": activeHeaderTextColor, color: activeHeaderTextColor }
+                  : {}),
               }
             : undefined
         }

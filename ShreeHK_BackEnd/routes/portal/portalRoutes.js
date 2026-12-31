@@ -48,7 +48,7 @@ portalRouter.get("/portal/company-years", authenticateToken, async (req, res) =>
       `SELECT id, year, fromDate, toDate, db_name FROM company_year WHERE (deleted = 0 OR deleted IS NULL) ORDER BY id DESC`
     );
     const companiesRaw = await metaQuery(
-      `SELECT c.id, c.name, c.shortcutName, c.address, c.number, c.branch_id, c.color_code, c.email, c.website, c.rapnet_id,
+      `SELECT c.id, c.name, c.shortcutName, c.address, c.number, c.branch_id, c.color_code, c.header_text_color, c.email, c.website, c.rapnet_id,
               b.name AS branch_name, b.shortcutName AS branch_shortcut, b.address AS branch_address, b.color_code AS branch_color_code
        FROM company c
        LEFT JOIN branch b ON b.id = c.branch_id
@@ -121,6 +121,7 @@ portalRouter.get("/portal/company-years", authenticateToken, async (req, res) =>
           companyName: c.name,
           companyShortcutName: c.shortcutName || null,
           companyColorCode: c.color_code || null,
+          companyHeaderTextColor: c.header_text_color || null,
           companyAddress: c.address,
           companyNumber: c.number,
           companyEmail: c.email || null,
@@ -245,7 +246,7 @@ portalRouter.get("/portal/branch-companies", authenticateToken, async (req, res)
     if (branchId) {
       // All tenant companies linked to this branch (HK → both companies)
       rows = await metaQuery(
-        `SELECT c.id, c.name, c.shortcutName, c.branch_id, c.color_code, c.address, c.number, c.email, c.website, c.rapnet_id, c.bank_details,
+        `SELECT c.id, c.name, c.shortcutName, c.branch_id, c.color_code, c.header_text_color, c.address, c.number, c.email, c.website, c.rapnet_id, c.bank_details,
                 b.name AS branch_name, b.color_code AS branch_color_code
          FROM company c
          LEFT JOIN branch b ON b.id = c.branch_id
@@ -255,7 +256,7 @@ portalRouter.get("/portal/branch-companies", authenticateToken, async (req, res)
       );
     } else {
       rows = await metaQuery(
-        `SELECT c.id, c.name, c.shortcutName, c.branch_id, c.color_code, c.address, c.number, c.email, c.website, c.rapnet_id, c.bank_details,
+        `SELECT c.id, c.name, c.shortcutName, c.branch_id, c.color_code, c.header_text_color, c.address, c.number, c.email, c.website, c.rapnet_id, c.bank_details,
                 NULL AS branch_name, NULL AS branch_color_code
          FROM company c
          WHERE c.id = ?
@@ -291,6 +292,7 @@ portalRouter.get("/portal/branch-companies", authenticateToken, async (req, res)
         name: c.name,
         shortcutName: c.shortcutName || null,
         color_code: c.color_code || null,
+        header_text_color: c.header_text_color || null,
         address: c.address || null,
         number: c.number || null,
         email: c.email || null,

@@ -12,6 +12,7 @@ import { toastApiError } from "../../utils/toastNotify";
 import { getActionTheme } from "./inventoryActionConfig";
 import { SkuLink } from "../../hooks/useSkuModalAction";
 import useBranchCompanies from "../../hooks/useBranchCompanies";
+import CompanyCodeBadge from "../common/CompanyCodeBadge";
 import styles from "../../assets/scss/components/inventoryBulkActionModal.module.scss";
 import "../../assets/scss/pages/inventory/onMemoModal.scss";
 
@@ -359,7 +360,7 @@ const OnMemoModal = ({ open, onClose, selectedRows = [], onSubmit, actionType = 
   }, [selectedRows]);
 
   const isInterCompanySell = useMemo(() => {
-    if (actionType !== "sell" || !selectedOperatingCompany) return false;
+    if ((actionType !== "sell" && actionType !== "memo") || !selectedOperatingCompany) return false;
     const targetCompId = Number(selectedOperatingCompany);
     if (sourceCompanyId && sourceCompanyId !== targetCompId) return true;
     return selectedRows.some((row) => {
@@ -968,7 +969,15 @@ const OnMemoModal = ({ open, onClose, selectedRows = [], onSubmit, actionType = 
           record.companyName ||
           record.company_name ||
           "—";
-        return code || "—";
+        if (!code || code === "—") return "—";
+        return (
+          <CompanyCodeBadge
+            companyId={record.company}
+            code={code}
+            name={record.companyName || record.company_name}
+            style={{ margin: 0 }}
+          />
+        );
       },
     },
     {
@@ -1162,13 +1171,13 @@ const OnMemoModal = ({ open, onClose, selectedRows = [], onSubmit, actionType = 
 
   const partyField = (
     <Form.Item label="Party" name="company" rules={[{ required: true, message: "Party required" }]}>
-      <Select options={companyOptions} placeholder="Select Party" allowClear showSearch optionFilterProp="label" virtual />
+      <Select options={companyOptions} placeholder="Select Party" allowClear showSearch optionFilterProp="label" popupMatchSelectWidth={false} virtual />
     </Form.Item>
   );
 
   const otherPartyField = (
     <Form.Item label="Other Party" name="other_party">
-      <Select options={companyOptions} placeholder="Select other Party" allowClear showSearch optionFilterProp="label" virtual />
+      <Select options={companyOptions} placeholder="Select other Party" allowClear showSearch optionFilterProp="label" popupMatchSelectWidth={false} virtual />
     </Form.Item>
   );
 

@@ -31,6 +31,7 @@ const InMemoStock = () => (
       showEdit: true,
       allowAddProductInEdit: false,
       returnEndpoint: ENDPOINTS.transactionStock.inward.return,
+      returnVariant: 'in_memo',
       memoToPurchaseEndpoint: ENDPOINTS.transactionStock.inward.memoToPurchase,
       editGetEndpoint: ENDPOINTS.inward.getById,
       printType: 'purchase',

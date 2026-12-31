@@ -266,6 +266,7 @@ const TenantCompanyList = () => {
             companyLogo: nextLogo,
             companyName: mapped.name || companyName,
             companyColorCode: mapped.color_code || null,
+            companyHeaderTextColor: mapped.header_text_color || null,
           });
         }
         setModalOpen(false);

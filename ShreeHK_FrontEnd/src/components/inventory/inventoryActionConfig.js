@@ -98,8 +98,7 @@ export const INVENTORY_ACTION_FIELDS = {
     { name: "copies", label: "Copies", type: "number", required: true, span: 12 },
   ],
   label: [
-    { name: "labelType", label: "Label Type", type: "select", required: true, span: 12, options: [{ label: "Small", value: "sm" }, { label: "Large", value: "lg" }] },
-    { name: "copies", label: "Copies", type: "number", required: true, span: 12 },
+    { name: "labelType", label: "Company Name", type: "select", required: true, span: 24, options: [] },
   ],
   iExport: [
     { name: "fileName", label: "File Name", type: "input", required: true, span: 12 },

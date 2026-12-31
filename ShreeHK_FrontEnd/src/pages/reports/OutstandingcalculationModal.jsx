@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useFetchApi, usePostApiRequest } from "../../api/ApiFunction";
 import { ENDPOINTS } from "../../api/endpoints";
+import CompanyCodeBadge from "../../components/common/CompanyCodeBadge";
 import styles from "../../assets/scss/pages/report/outstandingCalculationModal.module.scss";
 
 const money = (value) =>
@@ -399,9 +400,12 @@ const OutstandingCalculationModal = ({ open, onClose, data, onSaved }) => {
                   return (
                     <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 3 }}>
                       {code && (
-                        <Tag color="blue" style={{ margin: 0, fontWeight: 600, display: "inline-block" }}>
-                          {code}
-                        </Tag>
+                        <CompanyCodeBadge
+                          companyId={data.company}
+                          code={code}
+                          name={fullName}
+                          style={{ margin: 0, display: "inline-block" }}
+                        />
                       )}
                       {fullName && (
                         <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: "normal", lineHeight: 1.25 }}>

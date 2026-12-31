@@ -33,7 +33,9 @@ async function columnExists(q, tableName, columnName) {
   return Number(rows[0]?.cnt) > 0;
 }
 
+let stockItemSchemaReady = false;
 async function ensureStockItemSchema(queryFn = helper.query) {
+  if (stockItemSchemaReady && queryFn === helper.query) return;
   const q = queryFn;
 
   if (!(await tableExists(q, "dai_inward_item"))) {
@@ -146,6 +148,7 @@ async function ensureStockItemSchema(queryFn = helper.query) {
   }
 
   balanceColsCache = true;
+  if (queryFn === helper.query) stockItemSchemaReady = true;
 }
 
 async function hasBalanceColumns(q) {
@@ -162,15 +165,26 @@ async function hasBalanceColumns(q) {
 function readBalances(row) {
   const polishPcs = toNum(row.polish_pcs);
   const polishCarat = toNum(row.polish_carat);
+  const rawOnhandPcs = toNum(row.onhand_pcs);
+  const rawOnhandCarat = toNum(row.onhand_carat);
+  const memoPcs = toNum(row.memo_pcs);
+  const soldPcs = toNum(row.sold_pcs);
+  const isUninitializedAvailable =
+    rawOnhandPcs === 0 &&
+    rawOnhandCarat === 0 &&
+    !row.outward &&
+    memoPcs === 0 &&
+    soldPcs === 0 &&
+    polishPcs > 0;
   return {
     purchased_pcs: toNum(row.purchased_pcs, polishPcs),
     purchased_carat: toNum(row.purchased_carat, polishCarat),
-    memo_pcs: toNum(row.memo_pcs),
+    memo_pcs: memoPcs,
     memo_carat: toNum(row.memo_carat),
-    sold_pcs: toNum(row.sold_pcs),
+    sold_pcs: soldPcs,
     sold_carat: toNum(row.sold_carat),
-    onhand_pcs: toNum(row.onhand_pcs, polishPcs),
-    onhand_carat: toNum(row.onhand_carat, polishCarat),
+    onhand_pcs: isUninitializedAvailable ? polishPcs : toNum(row.onhand_pcs, polishPcs),
+    onhand_carat: isUninitializedAvailable ? polishCarat : toNum(row.onhand_carat, polishCarat),
   };
 }
 
