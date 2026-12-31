@@ -181,278 +181,278 @@ function validateLedgerGroupsForVoucherType(voucherType, entries, ledgerMap, get
 }
 
 async function createVoucherInTx(q, data, companyId, fyId, userId, { alterOfVoucherId = null } = {}) {
-    await periodLockService.assertNotPeriodLocked(companyId, data.date, q);
+  await periodLockService.assertNotPeriodLocked(companyId, data.date, q);
 
-    let entries = data.entries || [];
-    let gstMeta = null;
-    if (data.gstTax) {
-      const gt = data.gstTax;
-      const partyId = Number(gt.party_ledger_id);
-      const baseId = Number(gt.base_ledger_id);
-      if (!partyId || !baseId) throw Object.assign(new Error("gst_tax requires party_ledger_id and base_ledger_id"), { statusCode: 400 });
+  let entries = data.entries || [];
+  let gstMeta = null;
+  if (data.gstTax) {
+    const gt = data.gstTax;
+    const partyId = Number(gt.party_ledger_id);
+    const baseId = Number(gt.base_ledger_id);
+    if (!partyId || !baseId) throw Object.assign(new Error("gst_tax requires party_ledger_id and base_ledger_id"), { statusCode: 400 });
 
-      await seedDefaultSystemLedgers(companyId, q);
-      const compRows = await q(`SELECT state_code FROM acc_company_settings WHERE company_id = ? LIMIT 1`, [companyId]);
-      const partyRows = await q(`SELECT state_code FROM acc_ledgers WHERE id = ? AND company_id = ? AND is_deleted = 0 LIMIT 1`, [partyId, companyId]);
-      if (!partyRows.length) throw Object.assign(new Error("Party ledger not found"), { statusCode: 400 });
+    await seedDefaultSystemLedgers(companyId, q);
+    const compRows = await q(`SELECT state_code FROM acc_company_settings WHERE company_id = ? LIMIT 1`, [companyId]);
+    const partyRows = await q(`SELECT state_code FROM acc_ledgers WHERE id = ? AND company_id = ? AND is_deleted = 0 LIMIT 1`, [partyId, companyId]);
+    if (!partyRows.length) throw Object.assign(new Error("Party ledger not found"), { statusCode: 400 });
 
-      const isExport = Boolean(gt.is_export);
-      const calc = gstService.calculateGst({
-        companyStateCode: compRows?.[0]?.state_code || null,
-        partyStateCode: partyRows[0].state_code || null,
-        taxableAmount: gt.taxable_amount,
-        rate: gt.rate,
-        roundOff: Boolean(gt.round_off),
-        isExport,
-        exportType: gt.export_type || null,
-      });
-      gstMeta = {
-        taxable_amount: calc.taxable_amount,
-        hsn_code: gt.hsn_code ? String(gt.hsn_code).trim().slice(0, 16) : null,
-        gst_rate: calc.gst_rate,
-        cgst_amount: calc.cgst_amount,
-        sgst_amount: calc.sgst_amount,
-        igst_amount: calc.igst_amount,
-        roundoff_amount: calc.roundoff_amount,
-        is_export: isExport,
-        export_type: isExport ? String(gt.export_type || "LUT_ZERO_RATED").toUpperCase() : null,
-        shipping_bill_no: gt.shipping_bill_no ? String(gt.shipping_bill_no).trim().slice(0, 60) : null,
-        shipping_bill_date: gt.shipping_bill_date ? toYmd(gt.shipping_bill_date) : null,
-      };
+    const isExport = Boolean(gt.is_export);
+    const calc = gstService.calculateGst({
+      companyStateCode: compRows?.[0]?.state_code || null,
+      partyStateCode: partyRows[0].state_code || null,
+      taxableAmount: gt.taxable_amount,
+      rate: gt.rate,
+      roundOff: Boolean(gt.round_off),
+      isExport,
+      exportType: gt.export_type || null,
+    });
+    gstMeta = {
+      taxable_amount: calc.taxable_amount,
+      hsn_code: gt.hsn_code ? String(gt.hsn_code).trim().slice(0, 16) : null,
+      gst_rate: calc.gst_rate,
+      cgst_amount: calc.cgst_amount,
+      sgst_amount: calc.sgst_amount,
+      igst_amount: calc.igst_amount,
+      roundoff_amount: calc.roundoff_amount,
+      is_export: isExport,
+      export_type: isExport ? String(gt.export_type || "LUT_ZERO_RATED").toUpperCase() : null,
+      shipping_bill_no: gt.shipping_bill_no ? String(gt.shipping_bill_no).trim().slice(0, 60) : null,
+      shipping_bill_date: gt.shipping_bill_date ? toYmd(gt.shipping_bill_date) : null,
+    };
 
-      const sysLeds = await q(
-        `SELECT id, name FROM acc_ledgers WHERE company_id = ? AND is_deleted = 0 AND name IN ('Output CGST','Output SGST','Output IGST','Input CGST','Input SGST','Input IGST','Round-off')`,
-        [companyId]
+    const sysLeds = await q(
+      `SELECT id, name FROM acc_ledgers WHERE company_id = ? AND is_deleted = 0 AND name IN ('Output CGST','Output SGST','Output IGST','Input CGST','Input SGST','Input IGST','Round-off')`,
+      [companyId]
+    );
+    const byName = new Map(sysLeds.map((l) => [l.name, l.id]));
+    const vt = data.voucherType;
+    entries = [];
+    if (vt === "Sales") {
+      entries.push({ ledgerId: partyId, debit: calc.grand_total, credit: 0 });
+      entries.push({ ledgerId: baseId, debit: 0, credit: calc.taxable_amount });
+      if (calc.cgst_amount > 0) entries.push({ ledgerId: byName.get("Output CGST"), debit: 0, credit: calc.cgst_amount });
+      if (calc.sgst_amount > 0) entries.push({ ledgerId: byName.get("Output SGST"), debit: 0, credit: calc.sgst_amount });
+      if (calc.igst_amount > 0) entries.push({ ledgerId: byName.get("Output IGST"), debit: 0, credit: calc.igst_amount });
+      if (calc.roundoff_amount > 0) entries.push({ ledgerId: byName.get("Round-off"), debit: 0, credit: calc.roundoff_amount });
+      else if (calc.roundoff_amount < 0) entries.push({ ledgerId: byName.get("Round-off"), debit: Math.abs(calc.roundoff_amount), credit: 0 });
+    } else if (vt === "Credit Note") {
+      entries.push({ ledgerId: baseId, debit: calc.taxable_amount, credit: 0 });
+      if (calc.cgst_amount > 0) entries.push({ ledgerId: byName.get("Output CGST"), debit: calc.cgst_amount, credit: 0 });
+      if (calc.sgst_amount > 0) entries.push({ ledgerId: byName.get("Output SGST"), debit: calc.sgst_amount, credit: 0 });
+      if (calc.igst_amount > 0) entries.push({ ledgerId: byName.get("Output IGST"), debit: calc.igst_amount, credit: 0 });
+      if (calc.roundoff_amount > 0) entries.push({ ledgerId: byName.get("Round-off"), debit: calc.roundoff_amount, credit: 0 });
+      else if (calc.roundoff_amount < 0) entries.push({ ledgerId: byName.get("Round-off"), debit: 0, credit: Math.abs(calc.roundoff_amount) });
+      entries.push({ ledgerId: partyId, debit: 0, credit: calc.grand_total });
+    } else if (vt === "Debit Note") {
+      entries.push({ ledgerId: partyId, debit: calc.grand_total, credit: 0 });
+      entries.push({ ledgerId: baseId, debit: 0, credit: calc.taxable_amount });
+      if (calc.cgst_amount > 0) entries.push({ ledgerId: byName.get("Input CGST"), debit: 0, credit: calc.cgst_amount });
+      if (calc.sgst_amount > 0) entries.push({ ledgerId: byName.get("Input SGST"), debit: 0, credit: calc.sgst_amount });
+      if (calc.igst_amount > 0) entries.push({ ledgerId: byName.get("Input IGST"), debit: 0, credit: calc.igst_amount });
+      if (calc.roundoff_amount > 0) entries.push({ ledgerId: byName.get("Round-off"), debit: 0, credit: calc.roundoff_amount });
+      else if (calc.roundoff_amount < 0) entries.push({ ledgerId: byName.get("Round-off"), debit: Math.abs(calc.roundoff_amount), credit: 0 });
+    } else {
+      entries.push({ ledgerId: baseId, debit: calc.taxable_amount, credit: 0 });
+      if (calc.cgst_amount > 0) entries.push({ ledgerId: byName.get("Input CGST"), debit: calc.cgst_amount, credit: 0 });
+      if (calc.sgst_amount > 0) entries.push({ ledgerId: byName.get("Input SGST"), debit: calc.sgst_amount, credit: 0 });
+      if (calc.igst_amount > 0) entries.push({ ledgerId: byName.get("Input IGST"), debit: calc.igst_amount, credit: 0 });
+      if (calc.roundoff_amount > 0) entries.push({ ledgerId: byName.get("Round-off"), debit: calc.roundoff_amount, credit: 0 });
+      else if (calc.roundoff_amount < 0) entries.push({ ledgerId: byName.get("Round-off"), debit: 0, credit: Math.abs(calc.roundoff_amount) });
+      entries.push({ ledgerId: partyId, debit: 0, credit: calc.grand_total });
+    }
+    let drC = 0n, crC = 0n;
+    for (const e of entries) { drC = addCents(drC, toCents(e.debit)); crC = addCents(crC, toCents(e.credit)); }
+    if (drC !== crC) throw Object.assign(new Error("GST voucher entries unbalanced"), { statusCode: 400 });
+  }
+
+  let tdsMeta = null;
+  if (data.tdsTcs) {
+    const tt = data.tdsTcs;
+    const partyId = Number(tt.party_ledger_id);
+    const counterId = Number(tt.counter_ledger_id);
+    if (!partyId || !counterId) throw Object.assign(new Error("tds_tcs requires party_ledger_id and counter_ledger_id"), { statusCode: 400 });
+    const ttType = String(tt.type || (["Payment", "Receipt"].includes(data.voucherType) ? "TDS" : "TCS")).toUpperCase();
+    const secCode = tt.section_code ? String(tt.section_code).trim().toUpperCase().slice(0, 20) : null;
+    let rateNum = tt.rate != null ? Number(tt.rate) : null;
+    if (rateNum == null && secCode) {
+      const secRows = await q(
+        `SELECT rate FROM acc_tds_tcs_master WHERE company = ? AND type = ? AND section_code = ? AND is_deleted = 0 LIMIT 1`,
+        [companyId, ttType, secCode]
       );
-      const byName = new Map(sysLeds.map((l) => [l.name, l.id]));
-      const vt = data.voucherType;
+      if (!secRows.length) throw Object.assign(new Error(`TDS/TCS section '${secCode}' not found in master`), { statusCode: 400 });
+      rateNum = Number(secRows[0].rate || 0);
+    }
+    if (rateNum == null) throw Object.assign(new Error("TDS/TCS rate or valid section_code is required"), { statusCode: 400 });
+
+    await seedDefaultSystemLedgers(companyId, q);
+    const calcTds = tdsItcService.calculateTdsTcs({ type: ttType, grossAmount: tt.gross_amount, rate: rateNum });
+    const sysLeds = await q(
+      `SELECT id, name FROM acc_ledgers WHERE company_id = ? AND is_deleted = 0 AND name IN ('TDS Payable','TDS Receivable','TCS Payable','TCS Receivable')`,
+      [companyId]
+    );
+    const byName = new Map(sysLeds.map((l) => [l.name, l.id]));
+    tdsMeta = { type: ttType, section: secCode, rate: calcTds.rate, amount: calcTds.tax_amount };
+
+    if (data.gstTax && (data.voucherType === "Sales" || data.voucherType === "Purchase")) {
+      const partyLine = entries.find((e) => Number(e.ledgerId) === partyId);
+      if (data.voucherType === "Sales") {
+        if (partyLine) partyLine.debit = centsToNumber(addCents(toCents(partyLine.debit), toCents(calcTds.tax_amount)));
+        if (calcTds.tax_amount > 0) entries.push({ ledgerId: byName.get("TCS Payable"), debit: 0, credit: calcTds.tax_amount });
+      } else {
+        if (partyLine) partyLine.credit = centsToNumber(addCents(toCents(partyLine.credit), toCents(calcTds.tax_amount)));
+        if (calcTds.tax_amount > 0) entries.push({ ledgerId: byName.get("TCS Receivable"), debit: calcTds.tax_amount, credit: 0 });
+      }
+    } else {
       entries = [];
-      if (vt === "Sales") {
-        entries.push({ ledgerId: partyId, debit: calc.grand_total, credit: 0 });
-        entries.push({ ledgerId: baseId, debit: 0, credit: calc.taxable_amount });
-        if (calc.cgst_amount > 0) entries.push({ ledgerId: byName.get("Output CGST"), debit: 0, credit: calc.cgst_amount });
-        if (calc.sgst_amount > 0) entries.push({ ledgerId: byName.get("Output SGST"), debit: 0, credit: calc.sgst_amount });
-        if (calc.igst_amount > 0) entries.push({ ledgerId: byName.get("Output IGST"), debit: 0, credit: calc.igst_amount });
-        if (calc.roundoff_amount > 0) entries.push({ ledgerId: byName.get("Round-off"), debit: 0, credit: calc.roundoff_amount });
-        else if (calc.roundoff_amount < 0) entries.push({ ledgerId: byName.get("Round-off"), debit: Math.abs(calc.roundoff_amount), credit: 0 });
-      } else if (vt === "Credit Note") {
-        entries.push({ ledgerId: baseId, debit: calc.taxable_amount, credit: 0 });
-        if (calc.cgst_amount > 0) entries.push({ ledgerId: byName.get("Output CGST"), debit: calc.cgst_amount, credit: 0 });
-        if (calc.sgst_amount > 0) entries.push({ ledgerId: byName.get("Output SGST"), debit: calc.sgst_amount, credit: 0 });
-        if (calc.igst_amount > 0) entries.push({ ledgerId: byName.get("Output IGST"), debit: calc.igst_amount, credit: 0 });
-        if (calc.roundoff_amount > 0) entries.push({ ledgerId: byName.get("Round-off"), debit: calc.roundoff_amount, credit: 0 });
-        else if (calc.roundoff_amount < 0) entries.push({ ledgerId: byName.get("Round-off"), debit: 0, credit: Math.abs(calc.roundoff_amount) });
-        entries.push({ ledgerId: partyId, debit: 0, credit: calc.grand_total });
-      } else if (vt === "Debit Note") {
-        entries.push({ ledgerId: partyId, debit: calc.grand_total, credit: 0 });
-        entries.push({ ledgerId: baseId, debit: 0, credit: calc.taxable_amount });
-        if (calc.cgst_amount > 0) entries.push({ ledgerId: byName.get("Input CGST"), debit: 0, credit: calc.cgst_amount });
-        if (calc.sgst_amount > 0) entries.push({ ledgerId: byName.get("Input SGST"), debit: 0, credit: calc.sgst_amount });
-        if (calc.igst_amount > 0) entries.push({ ledgerId: byName.get("Input IGST"), debit: 0, credit: calc.igst_amount });
-        if (calc.roundoff_amount > 0) entries.push({ ledgerId: byName.get("Round-off"), debit: 0, credit: calc.roundoff_amount });
-        else if (calc.roundoff_amount < 0) entries.push({ ledgerId: byName.get("Round-off"), debit: Math.abs(calc.roundoff_amount), credit: 0 });
-      } else {
-        entries.push({ ledgerId: baseId, debit: calc.taxable_amount, credit: 0 });
-        if (calc.cgst_amount > 0) entries.push({ ledgerId: byName.get("Input CGST"), debit: calc.cgst_amount, credit: 0 });
-        if (calc.sgst_amount > 0) entries.push({ ledgerId: byName.get("Input SGST"), debit: calc.sgst_amount, credit: 0 });
-        if (calc.igst_amount > 0) entries.push({ ledgerId: byName.get("Input IGST"), debit: calc.igst_amount, credit: 0 });
-        if (calc.roundoff_amount > 0) entries.push({ ledgerId: byName.get("Round-off"), debit: calc.roundoff_amount, credit: 0 });
-        else if (calc.roundoff_amount < 0) entries.push({ ledgerId: byName.get("Round-off"), debit: 0, credit: Math.abs(calc.roundoff_amount) });
-        entries.push({ ledgerId: partyId, debit: 0, credit: calc.grand_total });
-      }
-      let drC = 0n, crC = 0n;
-      for (const e of entries) { drC = addCents(drC, toCents(e.debit)); crC = addCents(crC, toCents(e.credit)); }
-      if (drC !== crC) throw Object.assign(new Error("GST voucher entries unbalanced"), { statusCode: 400 });
-    }
-
-    let tdsMeta = null;
-    if (data.tdsTcs) {
-      const tt = data.tdsTcs;
-      const partyId = Number(tt.party_ledger_id);
-      const counterId = Number(tt.counter_ledger_id);
-      if (!partyId || !counterId) throw Object.assign(new Error("tds_tcs requires party_ledger_id and counter_ledger_id"), { statusCode: 400 });
-      const ttType = String(tt.type || (["Payment", "Receipt"].includes(data.voucherType) ? "TDS" : "TCS")).toUpperCase();
-      const secCode = tt.section_code ? String(tt.section_code).trim().toUpperCase().slice(0, 20) : null;
-      let rateNum = tt.rate != null ? Number(tt.rate) : null;
-      if (rateNum == null && secCode) {
-        const secRows = await q(
-          `SELECT rate FROM acc_tds_tcs_master WHERE company = ? AND type = ? AND section_code = ? AND is_deleted = 0 LIMIT 1`,
-          [companyId, ttType, secCode]
-        );
-        if (!secRows.length) throw Object.assign(new Error(`TDS/TCS section '${secCode}' not found in master`), { statusCode: 400 });
-        rateNum = Number(secRows[0].rate || 0);
-      }
-      if (rateNum == null) throw Object.assign(new Error("TDS/TCS rate or valid section_code is required"), { statusCode: 400 });
-
-      await seedDefaultSystemLedgers(companyId, q);
-      const calcTds = tdsItcService.calculateTdsTcs({ type: ttType, grossAmount: tt.gross_amount, rate: rateNum });
-      const sysLeds = await q(
-        `SELECT id, name FROM acc_ledgers WHERE company_id = ? AND is_deleted = 0 AND name IN ('TDS Payable','TDS Receivable','TCS Payable','TCS Receivable')`,
-        [companyId]
-      );
-      const byName = new Map(sysLeds.map((l) => [l.name, l.id]));
-      tdsMeta = { type: ttType, section: secCode, rate: calcTds.rate, amount: calcTds.tax_amount };
-
-      if (data.gstTax && (data.voucherType === "Sales" || data.voucherType === "Purchase")) {
-        const partyLine = entries.find((e) => Number(e.ledgerId) === partyId);
-        if (data.voucherType === "Sales") {
-          if (partyLine) partyLine.debit = centsToNumber(addCents(toCents(partyLine.debit), toCents(calcTds.tax_amount)));
-          if (calcTds.tax_amount > 0) entries.push({ ledgerId: byName.get("TCS Payable"), debit: 0, credit: calcTds.tax_amount });
-        } else {
-          if (partyLine) partyLine.credit = centsToNumber(addCents(toCents(partyLine.credit), toCents(calcTds.tax_amount)));
-          if (calcTds.tax_amount > 0) entries.push({ ledgerId: byName.get("TCS Receivable"), debit: calcTds.tax_amount, credit: 0 });
-        }
-      } else {
-        entries = [];
-        if (data.voucherType === "Payment") {
-          entries.push({ ledgerId: partyId, debit: calcTds.gross_amount, credit: 0 });
-          entries.push({ ledgerId: counterId, debit: 0, credit: calcTds.net_amount });
-          if (calcTds.tax_amount > 0) entries.push({ ledgerId: byName.get("TDS Payable"), debit: 0, credit: calcTds.tax_amount });
-        } else if (data.voucherType === "Receipt") {
-          entries.push({ ledgerId: counterId, debit: calcTds.net_amount, credit: 0 });
-          if (calcTds.tax_amount > 0) entries.push({ ledgerId: byName.get("TDS Receivable"), debit: calcTds.tax_amount, credit: 0 });
-          entries.push({ ledgerId: partyId, debit: 0, credit: calcTds.gross_amount });
-        } else if (data.voucherType === "Sales") {
-          entries.push({ ledgerId: partyId, debit: calcTds.net_amount, credit: 0 });
-          entries.push({ ledgerId: counterId, debit: 0, credit: calcTds.gross_amount });
-          if (calcTds.tax_amount > 0) entries.push({ ledgerId: byName.get("TCS Payable"), debit: 0, credit: calcTds.tax_amount });
-        } else if (data.voucherType === "Purchase") {
-          entries.push({ ledgerId: counterId, debit: calcTds.gross_amount, credit: 0 });
-          if (calcTds.tax_amount > 0) entries.push({ ledgerId: byName.get("TCS Receivable"), debit: calcTds.tax_amount, credit: 0 });
-          entries.push({ ledgerId: partyId, debit: 0, credit: calcTds.net_amount });
-        }
+      if (data.voucherType === "Payment") {
+        entries.push({ ledgerId: partyId, debit: calcTds.gross_amount, credit: 0 });
+        entries.push({ ledgerId: counterId, debit: 0, credit: calcTds.net_amount });
+        if (calcTds.tax_amount > 0) entries.push({ ledgerId: byName.get("TDS Payable"), debit: 0, credit: calcTds.tax_amount });
+      } else if (data.voucherType === "Receipt") {
+        entries.push({ ledgerId: counterId, debit: calcTds.net_amount, credit: 0 });
+        if (calcTds.tax_amount > 0) entries.push({ ledgerId: byName.get("TDS Receivable"), debit: calcTds.tax_amount, credit: 0 });
+        entries.push({ ledgerId: partyId, debit: 0, credit: calcTds.gross_amount });
+      } else if (data.voucherType === "Sales") {
+        entries.push({ ledgerId: partyId, debit: calcTds.net_amount, credit: 0 });
+        entries.push({ ledgerId: counterId, debit: 0, credit: calcTds.gross_amount });
+        if (calcTds.tax_amount > 0) entries.push({ ledgerId: byName.get("TCS Payable"), debit: 0, credit: calcTds.tax_amount });
+      } else if (data.voucherType === "Purchase") {
+        entries.push({ ledgerId: counterId, debit: calcTds.gross_amount, credit: 0 });
+        if (calcTds.tax_amount > 0) entries.push({ ledgerId: byName.get("TCS Receivable"), debit: calcTds.tax_amount, credit: 0 });
+        entries.push({ ledgerId: partyId, debit: 0, credit: calcTds.net_amount });
       }
     }
+  }
 
-    const uniqueLedgerIds = [...new Set(entries.map((e) => e.ledgerId))];
-    const foundLedgers = await repo.getLedgersByIds(companyId, uniqueLedgerIds, q);
-    if (foundLedgers.length !== uniqueLedgerIds.length) {
-      const err = new Error("One or more ledgers do not exist or belong to another company");
-      err.statusCode = 400;
-      throw err;
-    }
+  const uniqueLedgerIds = [...new Set(entries.map((e) => e.ledgerId))];
+  const foundLedgers = await repo.getLedgersByIds(companyId, uniqueLedgerIds, q);
+  if (foundLedgers.length !== uniqueLedgerIds.length) {
+    const err = new Error("One or more ledgers do not exist or belong to another company");
+    err.statusCode = 400;
+    throw err;
+  }
 
-    const groups = await repo.getCompanyGroupsForLookup(companyId, q);
-    const getGroupNames = buildGroupAncestorsMap(groups);
-    const ledgerMap = new Map(foundLedgers.map((l) => [Number(l.id), l]));
-    validateLedgerGroupsForVoucherType(data.voucherType, entries, ledgerMap, getGroupNames, Boolean(gstMeta || tdsMeta));
+  const groups = await repo.getCompanyGroupsForLookup(companyId, q);
+  const getGroupNames = buildGroupAncestorsMap(groups);
+  const ledgerMap = new Map(foundLedgers.map((l) => [Number(l.id), l]));
+  validateLedgerGroupsForVoucherType(data.voucherType, entries, ledgerMap, getGroupNames, Boolean(gstMeta || tdsMeta));
 
-    // 2.8 Duplicate invoice check for Sale/Purchase with invoice_no
-    if (["Sales", "Purchase"].includes(data.voucherType) && data.invoiceNo) {
-      const partyLedgerIds = entries
-        .filter((e) => {
-          const l = ledgerMap.get(Number(e.ledgerId));
-          if (!l) return false;
-          const names = getGroupNames(l.group_id);
-          return names.has("sundry debtors") || names.has("sundry creditors");
-        })
-        .map((e) => Number(e.ledgerId));
-      if (partyLedgerIds.length) {
-        const dupRows = await q(
-          `SELECT v.id, v.voucher_no
+  // 2.8 Duplicate invoice check for Sale/Purchase with invoice_no
+  if (["Sales", "Purchase"].includes(data.voucherType) && data.invoiceNo) {
+    const partyLedgerIds = entries
+      .filter((e) => {
+        const l = ledgerMap.get(Number(e.ledgerId));
+        if (!l) return false;
+        const names = getGroupNames(l.group_id);
+        return names.has("sundry debtors") || names.has("sundry creditors");
+      })
+      .map((e) => Number(e.ledgerId));
+    if (partyLedgerIds.length) {
+      const dupRows = await q(
+        `SELECT v.id, v.voucher_no
            FROM acc_voucher v
            INNER JOIN acc_voucher_entry ve ON ve.voucher_id = v.id AND ve.is_deleted = 0
            WHERE v.company = ? AND v.voucher_type = ? AND v.fy_id = ? AND v.invoice_no = ?
              AND ve.ledger_id IN (?) AND v.status IN ('POSTED', 'PENDING') AND v.is_reversal = 0 AND v.is_deleted = 0
            LIMIT 1`,
-          [companyId, data.voucherType, fyId, data.invoiceNo, partyLedgerIds]
-        );
-        if (dupRows.length) {
-          throw Object.assign(
-            new Error(`Duplicate invoice_no '${data.invoiceNo}' for this party in FY (${dupRows[0].voucher_no})`),
-            { statusCode: 400 }
-          );
-        }
-      }
-    }
-
-    // 5.7 Verify packet_ref exists in dai_product
-    const packetRefs = [...new Set(entries.map((e) => e.packetRef).filter(Boolean))];
-    for (const pktRef of packetRefs) {
-      const pRows = await q(
-        `SELECT id FROM dai_product WHERE company = ? AND (sku = ? OR diamond_no = ? OR mfg_code = ?) AND (deleted = 0 OR deleted IS NULL) LIMIT 1`,
-        [companyId, pktRef, pktRef, pktRef]
+        [companyId, data.voucherType, fyId, data.invoiceNo, partyLedgerIds]
       );
-      if (!pRows.length) {
-        const err = new Error(`Packet reference '${pktRef}' does not exist in dai_product`);
-        err.statusCode = 400;
-        throw err;
-      }
-    }
-
-    if (data.referenceVoucherId) {
-      const refRows = await q(
-        `SELECT id FROM acc_voucher WHERE id = ? AND company = ? AND is_deleted = 0 LIMIT 1`,
-        [data.referenceVoucherId, companyId]
-      );
-      if (!refRows.length) {
-        const err = new Error("Referenced original voucher not found for this company");
-        err.statusCode = 400;
-        throw err;
-      }
-    }
-
-    // 2.7 Approval workflow (maker-checker)
-    let voucherStatus = "POSTED";
-    const appRows = await q(
-      `SELECT approval_enabled, COALESCE(approval_threshold, 0.00) AS approval_threshold FROM acc_company_settings WHERE company_id = ? LIMIT 1`,
-      [companyId]
-    );
-    if (Number(appRows?.[0]?.approval_enabled || 0) === 1 && !data.skipApproval) {
-      const totalCents = entries.reduce((acc, e) => addCents(acc, toCents(e.debit)), 0n);
-      const threshCents = toCents(appRows[0].approval_threshold);
-      if (totalCents > threshCents) {
-        voucherStatus = "PENDING";
-      }
-    }
-
-    const voucherNo = await repo.allocateVoucherNo(companyId, data.voucherType, Number(fyId), q);
-    const voucherId = await repo.insertVoucher(
-      {
-        companyId,
-        voucherType: data.voucherType,
-        voucherNo,
-        fyId: Number(fyId),
-        date: data.date,
-        dueDate: data.dueDate || null,
-        bankDate: data.bankDate || null,
-        narration: data.narration,
-        invoiceNo: data.invoiceNo || null,
-        status: voucherStatus,
-        referenceVoucherId: data.referenceVoucherId || null,
-        alterOfVoucherId: alterOfVoucherId || null,
-        createdBy: userId,
-        gstMeta,
-        tdsMeta,
-      },
-      q
-    );
-
-    await repo.insertVoucherEntries(voucherId, companyId, entries, q);
-
-    // 4.4 Credit Limit check on Sales / Journal debit to party ledgers
-    const warnings = [];
-    if (data.voucherType === "Sales" || data.voucherType === "Journal") {
-      const partyDrIds = [
-        ...new Set(
-          entries
-            .filter((e) => Number(e.debit || 0) > 0)
-            .map((e) => Number(e.ledgerId))
-            .filter((lid) => {
-              const l = ledgerMap.get(lid);
-              const names = l ? getGroupNames(l.group_id) : new Set();
-              return names.has("sundry debtors") || names.has("sundry creditors");
-            })
-        ),
-      ];
-      if (partyDrIds.length) {
-        const settingRows = await q(
-          `SELECT credit_limit_mode FROM acc_company_settings WHERE company_id = ? LIMIT 1`,
-          [companyId]
+      if (dupRows.length) {
+        throw Object.assign(
+          new Error(`Duplicate invoice_no '${data.invoiceNo}' for this party in FY (${dupRows[0].voucher_no})`),
+          { statusCode: 400 }
         );
-        const mode = String(settingRows?.[0]?.credit_limit_mode || "WARN").toUpperCase();
-        const limRows = await q(
-          `SELECT l.id, l.name, COALESCE(l.credit_limit, 0.00) AS credit_limit,
+      }
+    }
+  }
+
+  // 5.7 Verify packet_ref exists in dai_product
+  const packetRefs = [...new Set(entries.map((e) => e.packetRef).filter(Boolean))];
+  for (const pktRef of packetRefs) {
+    const pRows = await q(
+      `SELECT id FROM dai_product WHERE company = ? AND (sku = ? OR diamond_no = ? OR mfg_code = ?) AND (deleted = 0 OR deleted IS NULL) LIMIT 1`,
+      [companyId, pktRef, pktRef, pktRef]
+    );
+    if (!pRows.length) {
+      const err = new Error(`Packet reference '${pktRef}' does not exist in dai_product`);
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+
+  if (data.referenceVoucherId) {
+    const refRows = await q(
+      `SELECT id FROM acc_voucher WHERE id = ? AND company = ? AND is_deleted = 0 LIMIT 1`,
+      [data.referenceVoucherId, companyId]
+    );
+    if (!refRows.length) {
+      const err = new Error("Referenced original voucher not found for this company");
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+
+  // 2.7 Approval workflow (maker-checker)
+  let voucherStatus = "POSTED";
+  const appRows = await q(
+    `SELECT approval_enabled, COALESCE(approval_threshold, 0.00) AS approval_threshold FROM acc_company_settings WHERE company_id = ? LIMIT 1`,
+    [companyId]
+  );
+  if (Number(appRows?.[0]?.approval_enabled || 0) === 1 && !data.skipApproval) {
+    const totalCents = entries.reduce((acc, e) => addCents(acc, toCents(e.debit)), 0n);
+    const threshCents = toCents(appRows[0].approval_threshold);
+    if (totalCents > threshCents) {
+      voucherStatus = "PENDING";
+    }
+  }
+
+  const voucherNo = await repo.allocateVoucherNo(companyId, data.voucherType, Number(fyId), q);
+  const voucherId = await repo.insertVoucher(
+    {
+      companyId,
+      voucherType: data.voucherType,
+      voucherNo,
+      fyId: Number(fyId),
+      date: data.date,
+      dueDate: data.dueDate || null,
+      bankDate: data.bankDate || null,
+      narration: data.narration,
+      invoiceNo: data.invoiceNo || null,
+      status: voucherStatus,
+      referenceVoucherId: data.referenceVoucherId || null,
+      alterOfVoucherId: alterOfVoucherId || null,
+      createdBy: userId,
+      gstMeta,
+      tdsMeta,
+    },
+    q
+  );
+
+  await repo.insertVoucherEntries(voucherId, companyId, entries, q);
+
+  // 4.4 Credit Limit check on Sales / Journal debit to party ledgers
+  const warnings = [];
+  if (data.voucherType === "Sales" || data.voucherType === "Journal") {
+    const partyDrIds = [
+      ...new Set(
+        entries
+          .filter((e) => Number(e.debit || 0) > 0)
+          .map((e) => Number(e.ledgerId))
+          .filter((lid) => {
+            const l = ledgerMap.get(lid);
+            const names = l ? getGroupNames(l.group_id) : new Set();
+            return names.has("sundry debtors") || names.has("sundry creditors");
+          })
+      ),
+    ];
+    if (partyDrIds.length) {
+      const settingRows = await q(
+        `SELECT credit_limit_mode FROM acc_company_settings WHERE company_id = ? LIMIT 1`,
+        [companyId]
+      );
+      const mode = String(settingRows?.[0]?.credit_limit_mode || "WARN").toUpperCase();
+      const limRows = await q(
+        `SELECT l.id, l.name, COALESCE(l.credit_limit, 0.00) AS credit_limit,
                   COALESCE(ob.opening_debit, 0.00) - COALESCE(ob.opening_credit, 0.00) AS op_net,
                   COALESCE(SUM(ve.debit - ve.credit), 0.00) AS entry_net
            FROM acc_ledgers l
@@ -462,78 +462,78 @@ async function createVoucherInTx(q, data, companyId, fyId, userId, { alterOfVouc
            WHERE l.company_id = ? AND l.id IN (?) AND l.is_deleted = 0 AND COALESCE(l.credit_limit, 0) > 0
              AND (ve.id IS NULL OR v.id IS NOT NULL)
            GROUP BY l.id, l.name, l.credit_limit, ob.opening_debit, ob.opening_credit`,
-          [Number(fyId), Number(fyId), companyId, partyDrIds]
-        );
-        for (const lr of limRows) {
-          const limitCents = toCents(lr.credit_limit);
-          const projCents = addCents(toCents(lr.op_net), toCents(lr.entry_net));
-          if (projCents > limitCents) {
-            const msg = `Credit limit exceeded for ${lr.name}: balance ${centsToNumber(projCents)} > limit ${centsToNumber(limitCents)}`;
-            if (mode === "BLOCK") {
-              const err = new Error(msg);
-              err.statusCode = 400;
-              throw err;
-            }
-            warnings.push(msg);
+        [Number(fyId), Number(fyId), companyId, partyDrIds]
+      );
+      for (const lr of limRows) {
+        const limitCents = toCents(lr.credit_limit);
+        const projCents = addCents(toCents(lr.op_net), toCents(lr.entry_net));
+        if (projCents > limitCents) {
+          const msg = `Credit limit exceeded for ${lr.name}: balance ${centsToNumber(projCents)} > limit ${centsToNumber(limitCents)}`;
+          if (mode === "BLOCK") {
+            const err = new Error(msg);
+            err.statusCode = 400;
+            throw err;
           }
+          warnings.push(msg);
         }
       }
     }
+  }
 
-    if (Array.isArray(data.allocations) && data.allocations.length) {
-      await billAllocationService.applyAllocationsInTx(
-        q,
-        companyId,
-        voucherId,
-        data.voucherType,
-        data.entries,
-        data.allocations,
-        userId
+  if (Array.isArray(data.allocations) && data.allocations.length) {
+    await billAllocationService.applyAllocationsInTx(
+      q,
+      companyId,
+      voucherId,
+      data.voucherType,
+      data.entries,
+      data.allocations,
+      userId
+    );
+  }
+
+  if ((data.voucherType === "Receipt" || data.voucherType === "Payment") && data.chequeNo && !data.isPdc) {
+    const isRec = data.voucherType === "Receipt";
+    const bankLine = entries.find((e) => (isRec ? Number(e.debit || 0) > 0 : Number(e.credit || 0) > 0));
+    const partyLine = entries.find((e) => (isRec ? Number(e.credit || 0) > 0 : Number(e.debit || 0) > 0));
+    const amtCents = entries.reduce((acc, e) => addCents(acc, toCents(isRec ? e.credit : e.debit)), 0n);
+    if (bankLine && partyLine && amtCents > 0n) {
+      await q(
+        `INSERT INTO acc_cheque (company, cheque_no, bank_ledger_id, party_ledger_id, amount, cheque_date, bank_date, type, status, voucher_id, notes, created_by, is_deleted)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'cleared', ?, ?, ?, 0)`,
+        [
+          companyId,
+          String(data.chequeNo).slice(0, 60),
+          Number(bankLine.ledgerId),
+          Number(partyLine.ledgerId),
+          centsToNumber(amtCents),
+          data.chequeDate || data.date,
+          data.bankDate || null,
+          isRec ? "received" : "issued",
+          voucherId,
+          data.narration ? String(data.narration).slice(0, 255) : null,
+          userId || null,
+        ]
       );
     }
+  }
 
-    if ((data.voucherType === "Receipt" || data.voucherType === "Payment") && data.chequeNo && !data.isPdc) {
-      const isRec = data.voucherType === "Receipt";
-      const bankLine = entries.find((e) => (isRec ? Number(e.debit || 0) > 0 : Number(e.credit || 0) > 0));
-      const partyLine = entries.find((e) => (isRec ? Number(e.credit || 0) > 0 : Number(e.debit || 0) > 0));
-      const amtCents = entries.reduce((acc, e) => addCents(acc, toCents(isRec ? e.credit : e.debit)), 0n);
-      if (bankLine && partyLine && amtCents > 0n) {
-        await q(
-          `INSERT INTO acc_cheque (company, cheque_no, bank_ledger_id, party_ledger_id, amount, cheque_date, bank_date, type, status, voucher_id, notes, created_by, is_deleted)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'cleared', ?, ?, ?, 0)`,
-          [
-            companyId,
-            String(data.chequeNo).slice(0, 60),
-            Number(bankLine.ledgerId),
-            Number(partyLine.ledgerId),
-            centsToNumber(amtCents),
-            data.chequeDate || data.date,
-            data.bankDate || null,
-            isRec ? "received" : "issued",
-            voucherId,
-            data.narration ? String(data.narration).slice(0, 255) : null,
-            userId || null,
-          ]
-        );
-      }
-    }
+  await logAuditInTx(q, {
+    actionType: "CREATE",
+    moduleName: "Accounting Voucher",
+    recordId: voucherId,
+    recordReference: voucherNo,
+    newValue: { id: voucherId, voucher_no: voucherNo, voucher_type: data.voucherType, entries: data.entries },
+    companyId,
+  });
 
-    await logAuditInTx(q, {
-      actionType: "CREATE",
-      moduleName: "Accounting Voucher",
-      recordId: voucherId,
-      recordReference: voucherNo,
-      newValue: { id: voucherId, voucher_no: voucherNo, voucher_type: data.voucherType, entries: data.entries },
-      companyId,
-    });
-
-    return {
-      id: voucherId,
-      voucher_no: voucherNo,
-      status: voucherStatus,
-      message: voucherStatus === "PENDING" ? "Voucher submitted for approval" : "Voucher posted successfully",
-      ...(warnings.length ? { warnings } : {}),
-    };
+  return {
+    id: voucherId,
+    voucher_no: voucherNo,
+    status: voucherStatus,
+    message: voucherStatus === "PENDING" ? "Voucher submitted for approval" : "Voucher posted successfully",
+    ...(warnings.length ? { warnings } : {}),
+  };
 }
 
 async function createVoucher(data, companyId, fyId, userId) {
@@ -580,55 +580,55 @@ async function createVoucher(data, companyId, fyId, userId) {
 }
 
 async function reverseVoucherInTx(q, orig, companyId, userId) {
-    const voucherId = orig.id;
-    const origEntries = await repo.getVoucherEntries(voucherId, companyId, q);
-    if (origEntries.length < 2) {
-      const err = new Error("Cannot reverse voucher with fewer than 2 entries");
-      err.statusCode = 400;
-      throw err;
-    }
+  const voucherId = orig.id;
+  const origEntries = await repo.getVoucherEntries(voucherId, companyId, q);
+  if (origEntries.length < 2) {
+    const err = new Error("Cannot reverse voucher with fewer than 2 entries");
+    err.statusCode = 400;
+    throw err;
+  }
 
-    const reversedEntries = origEntries.map((e) => ({
-      ledgerId: e.ledger_id,
-      debit: centsToNumber(toCents(e.credit)),
-      credit: centsToNumber(toCents(e.debit)),
-      ...(e.currency ? { currency: e.currency, fxRate: e.fx_rate, foreignAmount: e.foreign_amount } : {}),
-    }));
+  const reversedEntries = origEntries.map((e) => ({
+    ledgerId: e.ledger_id,
+    debit: centsToNumber(toCents(e.credit)),
+    credit: centsToNumber(toCents(e.debit)),
+    ...(e.currency ? { currency: e.currency, fxRate: e.fx_rate, foreignAmount: e.foreign_amount } : {}),
+  }));
 
-    const reversalNo = await repo.allocateVoucherNo(companyId, orig.voucher_type, orig.fy_id, q);
-    const today = new Date().toISOString().slice(0, 10);
-    await periodLockService.assertNotPeriodLocked(companyId, orig.date, q);
-    await periodLockService.assertNotPeriodLocked(companyId, today, q);
-    const reversalId = await repo.insertVoucher(
-      {
-        companyId,
-        voucherType: orig.voucher_type,
-        voucherNo: reversalNo,
-        fyId: orig.fy_id,
-        date: today,
-        narration: `Reversal of ${orig.voucher_no}`,
-        createdBy: userId,
-        isReversal: true,
-      },
-      q
-    );
-
-    await repo.insertVoucherEntries(reversalId, companyId, reversedEntries, q);
-    await repo.markVoucherReversed(voucherId, reversalId, companyId, q);
-    await billAllocationRepo.reverseAllocationsByPayment(companyId, voucherId, q);
-    await einvoiceService.markEinvoiceForCancellation(companyId, voucherId, q);
-
-    await logAuditInTx(q, {
-      actionType: "UPDATE",
-      moduleName: "Accounting Voucher",
-      recordId: voucherId,
-      recordReference: `${orig.voucher_no} -> ${reversalNo}`,
-      oldValue: { status: orig.status },
-      newValue: { status: "REVERSED", reversed_voucher_id: reversalId, reversal_no: reversalNo },
+  const reversalNo = await repo.allocateVoucherNo(companyId, orig.voucher_type, orig.fy_id, q);
+  const today = new Date().toISOString().slice(0, 10);
+  await periodLockService.assertNotPeriodLocked(companyId, orig.date, q);
+  await periodLockService.assertNotPeriodLocked(companyId, today, q);
+  const reversalId = await repo.insertVoucher(
+    {
       companyId,
-    });
+      voucherType: orig.voucher_type,
+      voucherNo: reversalNo,
+      fyId: orig.fy_id,
+      date: today,
+      narration: `Reversal of ${orig.voucher_no}`,
+      createdBy: userId,
+      isReversal: true,
+    },
+    q
+  );
 
-    return { id: reversalId, voucher_no: reversalNo, message: `Voucher reversed as ${reversalNo}` };
+  await repo.insertVoucherEntries(reversalId, companyId, reversedEntries, q);
+  await repo.markVoucherReversed(voucherId, reversalId, companyId, q);
+  await billAllocationRepo.reverseAllocationsByPayment(companyId, voucherId, q);
+  await einvoiceService.markEinvoiceForCancellation(companyId, voucherId, q);
+
+  await logAuditInTx(q, {
+    actionType: "UPDATE",
+    moduleName: "Accounting Voucher",
+    recordId: voucherId,
+    recordReference: `${orig.voucher_no} -> ${reversalNo}`,
+    oldValue: { status: orig.status },
+    newValue: { status: "REVERSED", reversed_voucher_id: reversalId, reversal_no: reversalNo },
+    companyId,
+  });
+
+  return { id: reversalId, voucher_no: reversalNo, message: `Voucher reversed as ${reversalNo}` };
 }
 
 async function reverseVoucher(voucherId, companyId, userId) {

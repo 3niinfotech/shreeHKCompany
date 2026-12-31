@@ -29,6 +29,7 @@ import RoleAccessGuard from "./RoleAccessGuard";
 import { resolveCompanyLogoUrl } from "../../utils/companyLogo";
 import useActiveSessionContext from "../../hooks/useActiveSessionContext";
 import { normalizeHexColor } from "../../utils/colorUtils";
+import useBranchCompanies from "../../hooks/useBranchCompanies";
 import logoHeader from "../../assets/loader/softWare_Header_white.svg";
 import styles from "../../assets/scss/layout/dashboardLayout.module.scss";
 
@@ -82,11 +83,17 @@ const DashboardLayout = () => {
   const openTab = useTabsStore((state) => state.openTab);
 
   const { branchShortcut, yearLabel, companyName } = useActiveSessionContext();
+  const companyId = useAuthStore((state) => state.companyId);
   const branchColorCode = useAuthStore((state) => state.branchColorCode);
   const companyColorCode = useAuthStore((state) => state.companyColorCode);
+  const { options: branchCompanies } = useBranchCompanies();
+  const activeCompanyMeta = useMemo(
+    () => (branchCompanies || []).find((c) => Number(c.value) === Number(companyId)),
+    [branchCompanies, companyId]
+  );
   const activeColorCode = useMemo(
-    () => normalizeHexColor(branchColorCode || companyColorCode || null),
-    [branchColorCode, companyColorCode]
+    () => normalizeHexColor(activeCompanyMeta?.color_code || companyColorCode || branchColorCode || null),
+    [activeCompanyMeta, branchColorCode, companyColorCode]
   );
   const displayShortName = branchShortcut || "HK";
   const displayYearLabel = yearLabel || "";

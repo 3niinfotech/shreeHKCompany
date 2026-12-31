@@ -31,6 +31,7 @@ const CLEARED_AUTH_STATE = {
   companyWebsite: null,
   companyRapnetId: null,
   companyColorCode: null,
+  companyHeaderTextColor: null,
   branchColorCode: null,
   dbName: null,
   showContextPicker: false,
@@ -118,6 +119,7 @@ const useAuthStore = create(
           companyWebsite: context.companyWebsite ?? get().companyWebsite ?? null,
           companyRapnetId: context.companyRapnetId ?? get().companyRapnetId ?? null,
           companyColorCode: context.companyColorCode !== undefined ? context.companyColorCode : (get().companyColorCode ?? null),
+          companyHeaderTextColor: context.companyHeaderTextColor !== undefined ? context.companyHeaderTextColor : (get().companyHeaderTextColor ?? null),
           branchColorCode: context.branchColorCode !== undefined ? context.branchColorCode : (get().branchColorCode ?? null),
           dbName: context.dbName ?? get().dbName ?? null,
           showContextPicker: context.showContextPicker ?? get().showContextPicker ?? false,
@@ -148,6 +150,7 @@ const useAuthStore = create(
           companyWebsite,
           companyRapnetId,
           companyColorCode,
+          companyHeaderTextColor,
           branchColorCode,
           dbName,
         } = context;
@@ -172,6 +175,7 @@ const useAuthStore = create(
         if (companyWebsite !== undefined) updates.companyWebsite = companyWebsite;
         if (companyRapnetId !== undefined) updates.companyRapnetId = companyRapnetId;
         if (companyColorCode !== undefined) updates.companyColorCode = companyColorCode;
+        if (companyHeaderTextColor !== undefined) updates.companyHeaderTextColor = companyHeaderTextColor;
         if (branchColorCode !== undefined) updates.branchColorCode = branchColorCode;
         if (dbName != null) updates.dbName = dbName;
         set(updates);

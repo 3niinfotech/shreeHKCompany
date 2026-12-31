@@ -172,6 +172,7 @@ sessionRouter.post("/session/context", authenticateToken, async (req, res) => {
           companySkypeId: null,
           companySkype: null,
           companyColorCode: null,
+          companyHeaderTextColor: null,
           branchColorCode: branch.color_code || null,
         },
       });
@@ -197,7 +198,7 @@ sessionRouter.post("/session/context", authenticateToken, async (req, res) => {
       companies = await metaQuery(
         `SELECT c.id, c.name, c.shortcutName, c.logo, c.address, c.number, c.city, c.state,
                 c.pincode, c.country, c.email, c.website, c.rapnet_id, c.skype, c.branch_id,
-                c.color_code,
+                c.color_code, c.header_text_color,
                 b.name AS branch_name, b.shortcutName AS branch_shortcut, b.color_code AS branch_color_code
          FROM company c
          LEFT JOIN branch b ON b.id = c.branch_id
@@ -291,6 +292,7 @@ sessionRouter.post("/session/context", authenticateToken, async (req, res) => {
         companySkypeId: comp.skype || comp.skype_id || comp.skypeId || null,
         companySkype: comp.skype || comp.skype_id || comp.skypeId || null,
         companyColorCode: comp.color_code || null,
+        companyHeaderTextColor: comp.header_text_color || null,
         branchColorCode: comp.branch_color_code || null,
       },
     });

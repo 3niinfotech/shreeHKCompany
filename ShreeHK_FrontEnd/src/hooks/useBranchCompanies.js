@@ -48,6 +48,8 @@ export default function useBranchCompanies() {
       label: c.shortcutName ? `(${c.shortcutName}) ${c.name}` : c.name,
       name: c.name || "",
       code: c.shortcutName || "",
+      color_code: c.color_code || null,
+      header_text_color: c.header_text_color || null,
       address: c.address || "",
       number: c.number || "",
       email: c.email || "",

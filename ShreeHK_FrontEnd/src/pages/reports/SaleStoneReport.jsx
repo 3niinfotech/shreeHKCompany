@@ -15,6 +15,7 @@ import useTableBodyScrollHeight from '../../hooks/useTableBodyScrollHeight';
 import { SkuLink } from '../../hooks/useSkuModalAction';
 import SkeletonAwareTable from '../../components/common/skeleton/SkeletonAwareTable';
 import useBranchCompanies from '../../hooks/useBranchCompanies';
+import CompanyCodeBadge from '../../components/common/CompanyCodeBadge';
 
 const TYPE_OPTIONS = [
     { value: 'sale', label: 'Sale' },
@@ -149,9 +150,12 @@ const SaleStoneReport = () => {
                 const meta = compId ? companyMetaMap.get(compId) : null;
                 const code = record.company_shortcut || record.company_code || record.companyCode || meta?.code || meta?.name || (compId ? `Company #${compId}` : '—');
                 return (
-                    <Tag color="blue" title={meta?.name || undefined} style={{ fontWeight: 600 }}>
-                        {code}
-                    </Tag>
+                    <CompanyCodeBadge
+                        companyId={compId}
+                        code={code}
+                        name={meta?.name}
+                        title={meta?.name || undefined}
+                    />
                 );
             },
         },

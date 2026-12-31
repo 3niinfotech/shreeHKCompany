@@ -32,7 +32,7 @@ const COMPANY_COLUMNS = [
   "vatno", "vwef", "cstno", "cwef", "period", "startdate", "enddate",
   "rapnet_id", "rapnet_password", "shortcutName", "logo", "branch_id",
   "invoice_prefix", "memo_prefix", "consign_prefix", "purchase_prefix", "lab_prefix",
-  "color_code", "bank_details",
+  "color_code", "header_text_color", "bank_details",
 ];
 const COMPANY_SAFE_SELECT = ["id", ...COMPANY_COLUMNS.filter((column) => column !== "rapnet_password")]
   .map((column) => `c.\`${column}\``)
@@ -98,6 +98,7 @@ const ensureCompanyPrefixColumns = async () => {
     { name: "purchase_prefix", def: "VARCHAR(50) NULL DEFAULT 'PUR-'" },
     { name: "lab_prefix", def: "VARCHAR(50) NULL DEFAULT 'LAB-'" },
     { name: "color_code", def: "VARCHAR(50) NULL DEFAULT NULL" },
+    { name: "header_text_color", def: "VARCHAR(30) NULL DEFAULT NULL" },
   ];
   for (const c of cols) {
     try {
@@ -287,6 +288,9 @@ tenantCompanyRouter.post(
       if (post.color_code !== undefined) {
         post.color_code = post.color_code && String(post.color_code).trim() ? String(post.color_code).trim() : null;
       }
+      if (post.header_text_color !== undefined) {
+        post.header_text_color = post.header_text_color && String(post.header_text_color).trim() ? String(post.header_text_color).trim() : null;
+      }
       if (!post.date) post.date = new Date().toISOString().slice(0, 10);
 
       if (req.file) {
@@ -310,7 +314,7 @@ tenantCompanyRouter.post(
             if (body.bank_details !== undefined) {
               await syncCompanyBanks(id, body.bank_details);
             }
-            res.json({ status: true, message: "Successfully Saved !!!", id, logo: post.logo || null, color_code: post.color_code || null });
+            res.json({ status: true, message: "Successfully Saved !!!", id, logo: post.logo || null, color_code: post.color_code || null, header_text_color: post.header_text_color || null });
           } catch (bankErr) {
             res.status(500).json({ status: false, message: bankErr.message });
           }
@@ -367,6 +371,7 @@ tenantCompanyRouter.post(
         id: newId,
         logo: post.logo || null,
         color_code: post.color_code || null,
+        header_text_color: post.header_text_color || null,
       });
     } catch (err) {
       res.status(500).json({ status: false, message: err.message });

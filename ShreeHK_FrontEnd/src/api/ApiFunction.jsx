@@ -28,6 +28,19 @@ export const useFetchApi = (key, url, params = {}, method = 'GET', options = {})
     });
 };
 
+const invalidateBySuccessKey = (queryClient, successKey) => {
+    if (!successKey) return;
+    const targetFirst = Array.isArray(successKey) ? successKey[0] : successKey;
+    queryClient.invalidateQueries({
+        predicate: (query) => {
+            const key = query.queryKey?.[0];
+            const queryFirst = Array.isArray(key) ? key[0] : key;
+            return queryFirst === targetFirst || key === successKey;
+        },
+        refetchType: 'active',
+    });
+};
+
 /**
  * 2. POST Hook - Naya data create karne ke liye
  * @param {string} url - API Endpoint
@@ -44,8 +57,8 @@ export const usePostApiRequest = (url, successKey, options = {}) => {
             return res.data;
         },
         onSuccess: (data) => {
-            if (successKey) {
-                queryClient.invalidateQueries({ queryKey: [successKey] });
+            if (data?.status !== false) {
+                invalidateBySuccessKey(queryClient, successKey);
             }
             if (showToast) {
                 if (data?.status === false) toastApiError({ response: { data } });
@@ -79,8 +92,8 @@ export const usePutApiRequest = (url, successKey, options = {}) => {
             return res.data;
         },
         onSuccess: (data) => {
-            if (successKey) {
-                queryClient.invalidateQueries({ queryKey: [successKey] });
+            if (data?.status !== false) {
+                invalidateBySuccessKey(queryClient, successKey);
             }
             if (showToast) {
                 if (data?.status === false) toastApiError({ response: { data } });
@@ -116,8 +129,8 @@ export const useDeleteApiRequest = (url, successKey, options = {}) => {
             return res.data;
         },
         onSuccess: (data) => {
-            if (successKey) {
-                queryClient.invalidateQueries({ queryKey: [successKey] });
+            if (data?.status !== false) {
+                invalidateBySuccessKey(queryClient, successKey);
             }
             if (showToast) {
                 if (data?.status === false) toastApiError({ response: { data } });

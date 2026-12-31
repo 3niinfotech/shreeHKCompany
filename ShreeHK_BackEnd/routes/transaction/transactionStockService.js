@@ -643,7 +643,7 @@ async function listGia(post, userContext = {}) {
   }
   const dateClause = buildDateFilterClause("o", post, params);
   const countRows = await query(
-    `SELECT COUNT(*) AS total FROM dai_outward o
+    `SELECT COUNT(DISTINCT o.id) AS total FROM dai_outward o
      WHERE ${companySql.clause} AND o.type = 'lab' AND o.status = 'on_lab'
      ${userFilter.clause} ${partyClause} ${invoiceClause} ${typeFilterClause} ${dateClause}`,
     params
@@ -655,6 +655,7 @@ async function listGia(post, userContext = {}) {
      LEFT JOIN company c ON (o.company = c.id)
      WHERE ${companySql.clause} AND o.type = 'lab' AND o.status = 'on_lab'
      ${userFilter.clause} ${partyClause} ${invoiceClause} ${typeFilterClause} ${dateClause}
+     GROUP BY o.id
      ORDER BY o.date DESC, o.id DESC LIMIT ? OFFSET ?`,
     [...params, limit, offset]
   );
@@ -723,6 +724,7 @@ async function listInwardStock(post, userContext = {}) {
      WHERE (i.deleted = 0 OR i.deleted IS NULL) AND ${companySql.clause}
      ${typeClause}
      ${userFilter.clause} ${partyClause} ${invoiceClause} ${typeFilterClause} ${dateClause}
+     GROUP BY i.id
      ORDER BY i.date DESC, i.id DESC`,
     params
   );
@@ -788,7 +790,7 @@ async function listPurchaseStock(post, userContext = {}) {
 
   const countParams = [...params];
   const countRows = await query(
-    `SELECT COUNT(*) AS total FROM dai_inward i
+    `SELECT COUNT(DISTINCT i.id) AS total FROM dai_inward i
      LEFT JOIN dai_party p ON (i.party = CAST(p.id AS CHAR) OR i.party = p.id OR i.party = p.name)
      LEFT JOIN company comp ON (i.party = CAST(comp.id AS CHAR) OR i.party = comp.id OR i.party = comp.name OR i.party = comp.shortcutName)
      WHERE (i.deleted = 0 OR i.deleted IS NULL) AND ${companySql.clause}
@@ -805,6 +807,7 @@ async function listPurchaseStock(post, userContext = {}) {
      WHERE (i.deleted = 0 OR i.deleted IS NULL) AND ${companySql.clause}
      ${typeClause}
      ${userFilter.clause} ${partyClause} ${invoiceClause} ${typeFilterClause} ${dateClause}
+     GROUP BY i.id
      ORDER BY i.date DESC, i.id DESC ${limitClause}`,
     listParams
   );
@@ -887,24 +890,34 @@ async function listOutwardStock(post, stockType, userContext = {}) {
     params.push(String(post.type).toLowerCase());
   }
   let skuClause = "";
-  if (post.sku) {
+  if (post.sku && String(post.sku).trim()) {
     const skuLike = `%${String(post.sku).trim()}%`;
-    skuClause = ` AND EXISTS (
-      SELECT 1 FROM dai_product pr
-      LEFT JOIN dai_product_value pv ON pr.id = pv.product_id
-      WHERE FIND_IN_SET(pr.id, o.products) > 0
-        AND (
-          pr.sku LIKE ?
-          OR pr.mfg_code LIKE ?
-          OR pr.diamond_no LIKE ?
-          OR pv.report_no LIKE ?
-        )
-    )`;
-    params.push(skuLike, skuLike, skuLike, skuLike);
+    const prodCompSql = companyInClause("pr", effectiveCompanyIds);
+    const [matchedMain, matchedVal] = await Promise.all([
+      query(
+        `SELECT pr.id FROM dai_product pr
+         WHERE ${prodCompSql.clause}
+           AND (pr.sku LIKE ? OR pr.mfg_code LIKE ? OR pr.diamond_no LIKE ?)
+         LIMIT 200`,
+        [...prodCompSql.params, skuLike, skuLike, skuLike]
+      ),
+      query(
+        `SELECT DISTINCT pv.product_id AS id FROM dai_product_value pv
+         WHERE pv.report_no LIKE ?
+         LIMIT 200`,
+        [skuLike]
+      ),
+    ]);
+    const matchedIds = [...new Set([...matchedMain, ...matchedVal].map((r) => String(r.id)).filter(Boolean))].slice(0, 200);
+    if (!matchedIds.length) {
+      return { ok: true, Data: [], TotalItems: 0 };
+    }
+    skuClause = ` AND (${matchedIds.map(() => "FIND_IN_SET(?, o.products) > 0").join(" OR ")})`;
+    params.push(...matchedIds);
   }
   const dateClause = buildDateFilterClause("o", post, params);
   const countRows = await query(
-    `SELECT COUNT(*) AS total FROM dai_outward o
+    `SELECT COUNT(DISTINCT o.id) AS total FROM dai_outward o
      LEFT JOIN dai_party p ON (o.party = CAST(p.id AS CHAR) OR o.party = p.id OR o.party = p.name)
      LEFT JOIN company comp ON (o.party = CAST(comp.id AS CHAR) OR o.party = comp.id OR o.party = comp.name OR o.party = comp.shortcutName)
      WHERE ${companySql.clause} ${typeClause}
@@ -920,6 +933,7 @@ async function listOutwardStock(post, stockType, userContext = {}) {
      WHERE ${companySql.clause} ${typeClause}
      ${excludeTransferClause}
      ${userFilter.clause} ${partyClause} ${invoiceClause} ${typeFilterClause} ${skuClause} ${dateClause}
+     GROUP BY o.id
      ORDER BY o.date DESC, o.id DESC LIMIT ? OFFSET ?`,
     [...params, limit, offset]
   );

@@ -23,6 +23,7 @@ import InventoryCompactFilterRow from "../../components/inventory/InventoryCompa
 import InventoryActionPanel from "../../components/inventory/InventoryActionPanel";
 import InventorySummaryToolbar from "../../components/inventory/InventorySummaryToolbar";
 import InventoryPrimaryActions from "../../components/inventory/InventoryPrimaryActions";
+import CompanyCodeBadge from "../../components/common/CompanyCodeBadge";
 import InventoryFilterPresets from "../../components/inventory/InventoryFilterPresets";
 import useInventoryHoldActions from "../../hooks/useInventoryHoldActions";
 import useInventoryChangePriceActions from "../../hooks/useInventoryChangePriceActions";
@@ -1335,9 +1336,12 @@ const DiamondInventoryTable = () => {
       render: (v, r) => {
         if (!v) return "-";
         return (
-          <Tag color="blue" title={r.companyName || undefined} style={{ fontWeight: 600 }}>
-            {v}
-          </Tag>
+          <CompanyCodeBadge
+            companyId={r.company}
+            code={v}
+            name={r.companyName}
+            title={r.companyName || undefined}
+          />
         );
       },
     },
@@ -1395,6 +1399,7 @@ const DiamondInventoryTable = () => {
     },
     {
       title: "SKU", key: "sku", dataIndex: "sku", width: 100, ellipsis: true, align: "center",
+      sorter: (a, b) => String(a.sku || "").localeCompare(String(b.sku || ""), undefined, { numeric: true, sensitivity: "base" }),
       render: (text, record) => <SkuLink sku={text} record={record} />,
     },
     {

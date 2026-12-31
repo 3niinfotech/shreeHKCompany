@@ -209,19 +209,24 @@ const companyTransferService = {
       const saleEntryNo = nextTransferNo;
       const purchaseInvoiceNo = nextTransferNo;
       const purchaseEntryNo = nextTransferNo;
+      const isMemoTransfer = String(payload.transfer_mode || "").toLowerCase() === "memo";
+      const outwardTransferType = isMemoTransfer ? "inter_memo" : "inter_transfer";
+      const outwardTransferStatus = isMemoTransfer ? "on_memo" : "transferred";
+      const inwardTransferType = isMemoTransfer ? "inter_memo" : "inter_transfer";
 
       // 5. Create Transfer Outward Record in Source Company
       const outwardSql = `
         INSERT INTO dai_outward
         (entryno, invoiceno, invoicedate, date, type, company, party, products,
          final_amount, due_amount, paid_amount, narretion, user, status)
-        VALUES (?, ?, ?, ?, 'inter_transfer', ?, ?, ?, ?, ?, 0, ?, ?, 'transferred')
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
       `;
       const outwardResult = await queryWith(q, outwardSql, [
         saleEntryNo,
         saleInvoiceNo,
         transfer_date,
         transfer_date,
+        outwardTransferType,
         effectiveFromCompanyId,
         toCompName,
         productIds.join(","),
@@ -229,6 +234,7 @@ const companyTransferService = {
         totalAmount,
         notes || `Inter-Company transfer to ${toComp.name} (${nextTransferNo})`,
         userId,
+        outwardTransferStatus,
       ]);
       const sourceOutwardId = outwardResult.insertId;
 
@@ -237,13 +243,14 @@ const companyTransferService = {
         INSERT INTO dai_inward
         (entryno, invoiceno, invoicedate, date, inward_type, company, party, products,
          final_amount, due_amount, paid_amount, pcs, carat, narretion, user)
-        VALUES (?, ?, ?, ?, 'inter_transfer', ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)
       `;
       const inwardResult = await queryWith(q, inwardSql, [
         purchaseEntryNo,
         purchaseInvoiceNo,
         transfer_date,
         transfer_date,
+        inwardTransferType,
         effectiveToCompanyId,
         fromCompName,
         "", // populated after target stones created
@@ -294,13 +301,14 @@ const companyTransferService = {
           `INSERT INTO dai_outward_item
            (company, outward_id, product_id, sku, party, outward_type, pcs, carat, price, amount,
             balance_pcs, balance_carat, entry_date, invoice_no, narretion, status, user)
-           VALUES (?, ?, ?, ?, ?, 'inter_transfer', ?, ?, ?, ?, 0, 0, ?, ?, ?, 'transferred', ?)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?)`,
           [
             effectiveFromCompanyId,
             sourceOutwardId,
             item.product_id,
             sourceSku,
             toCompName,
+            outwardTransferType,
             item.pcs,
             item.carat,
             item.price,
@@ -308,6 +316,7 @@ const companyTransferService = {
             transfer_date,
             saleInvoiceNo,
             `Transfer ${nextTransferNo} (Target SKU: ${targetSku})`,
+            outwardTransferStatus,
             userId,
           ]
         );
@@ -457,13 +466,14 @@ const companyTransferService = {
           `INSERT INTO dai_inward_item
            (company, inward_id, product_id, sku, party, inward_type, pcs, carat, price, amount,
             balance_pcs, balance_carat, entry_date, invoice_no, narretion, user)
-           VALUES (?, ?, ?, ?, ?, 'inter_transfer', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             to_company_id,
             targetInwardId,
             targetProductId,
             targetSku,
             fromCompName,
+            inwardTransferType,
             item.pcs,
             item.carat,
             item.price,

@@ -118,6 +118,7 @@ const useFiltersFormFields = (enabledFields = [], fieldConfigs = {}) => {
                     allowClear
                     loading={fieldConfigs.isPartyLoading}
                     options={fieldConfigs.partyOptions || []}
+                    popupMatchSelectWidth={false}
                     virtual
                     optionFilterProp="label"
                     onDropdownVisibleChange={(open) => {

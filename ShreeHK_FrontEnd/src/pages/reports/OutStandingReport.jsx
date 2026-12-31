@@ -21,6 +21,7 @@ import useTableBodyScrollHeight from '../../hooks/useTableBodyScrollHeight';
 import styles from '../../assets/scss/pages/report/outStanding.module.scss';
 import SkeletonAwareTable from '../../components/common/skeleton/SkeletonAwareTable';
 import useBranchCompanies from '../../hooks/useBranchCompanies';
+import CompanyCodeBadge from '../../components/common/CompanyCodeBadge';
 
 const OutStandingReport = () => {
     const [tableData, setTableData] = useState([]);
@@ -187,9 +188,12 @@ const OutStandingReport = () => {
                 const baseName = record.company_name || '';
                 if (!code || code === '-') return '-';
                 return (
-                    <Tag color="blue" title={baseName || undefined} style={{ fontWeight: 600 }}>
-                        {code}
-                    </Tag>
+                    <CompanyCodeBadge
+                        companyId={record.company}
+                        code={code}
+                        name={baseName}
+                        title={baseName || undefined}
+                    />
                 );
             },
         },

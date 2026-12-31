@@ -34,12 +34,12 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      color: v.$text-inverse;
+      color: var(--header-custom-text, #{v.$text-inverse});
       text-decoration: none;
       white-space: nowrap;
 
       &:hover {
-        color: v.$text-inverse;
+        color: var(--header-custom-text, #{v.$text-inverse});
       }
     }
 
@@ -57,7 +57,7 @@
       justify-content: center;
       width: 34px;
       height: 34px;
-      color: v.$text-inverse;
+      color: var(--header-custom-text, #{v.$text-inverse});
     }
 
     .logoText {
@@ -78,7 +78,7 @@
       font-size: 15px;
       font-weight: 600;
       letter-spacing: 0.02em;
-      color: v.$text-inverse;
+      color: var(--header-custom-text, #{v.$text-inverse});
       background: rgba(255, 255, 255, 0.16);
       border: 1px solid rgba(255, 255, 255, 0.28);
       max-width: 460px;
@@ -144,7 +144,7 @@
       border-radius: 10px !important;
       background: transparent !important;
       box-shadow: none !important;
-      color: rgba(255, 255, 255, 0.92) !important;
+      color: var(--header-custom-text, rgba(255, 255, 255, 0.92)) !important;
 
       :global(.ant-btn-icon) {
         display: inline-flex;
@@ -156,7 +156,7 @@
         border-radius: 8px;
         background: transparent !important;
         border-color: transparent !important;
-        color: #fff !important;
+        color: var(--header-custom-text, #fff) !important;
       }
 
       :global(.ant-btn-icon) svg,
@@ -165,7 +165,7 @@
       svg {
         width: 20px !important;
         height: 20px !important;
-        color: #fff !important;
+        color: var(--header-custom-text, #fff) !important;
         stroke: currentColor;
       }
 
@@ -191,12 +191,12 @@
         background: transparent !important;
         border-color: transparent !important;
         box-shadow: none !important;
-        color: rgba(255, 255, 255, 0.92) !important;
+        color: var(--header-custom-text, rgba(255, 255, 255, 0.92)) !important;
 
         :global(.ant-btn-icon) {
           background: transparent !important;
           border-color: transparent !important;
-          color: #fff !important;
+          color: var(--header-custom-text, #fff) !important;
           transform: none !important;
         }
 
@@ -204,7 +204,7 @@
         :global(.anticon),
         :global(.anticon) svg,
         svg {
-          color: #fff !important;
+          color: var(--header-custom-text, #fff) !important;
         }
 
         .topQuickLabel {
@@ -231,14 +231,14 @@
       &:active:not(:disabled) {
         background: transparent !important;
         border-color: transparent !important;
-        color: rgba(255, 255, 255, 0.92) !important;
+        color: var(--header-custom-text, rgba(255, 255, 255, 0.92)) !important;
 
         :global(.ant-btn-icon),
         :global(.ant-btn-icon) svg,
         :global(.anticon),
         :global(.anticon) svg,
         svg {
-          color: #fff !important;
+          color: var(--header-custom-text, #fff) !important;
         }
       }
     }
@@ -264,7 +264,7 @@
       font-weight: var(--font-weight-semibold);
       line-height: 1;
       white-space: nowrap;
-      color: v.$text-inverse;
+      color: var(--header-custom-text, #{v.$text-inverse});
       transition:
         background 0.35s ease,
         border-color 0.35s ease,
@@ -440,7 +440,7 @@
       border: none;
       border-radius: 10px;
       background: transparent;
-      color: v.$text-inverse;
+      color: var(--header-custom-text, #{v.$text-inverse});
       cursor: pointer;
       transition: background 0.2s ease;
       animation: bellVibrate 4s ease-in-out infinite;
@@ -504,7 +504,7 @@
       height: 24px;
       border-radius: var(--radius-full);
       background: v.$danger;
-      color: v.$text-inverse;
+      color: var(--header-custom-text, #{v.$text-inverse});
       font-size: 11px;
       font-weight: var(--font-weight-bold);
       line-height: 20px;
@@ -1124,11 +1124,11 @@
   border: none;
   border-radius: 10px;
   background: transparent;
-  color: rgba(255, 255, 255, 0.92);
+  color: var(--header-custom-text, rgba(255, 255, 255, 0.92));
   cursor: pointer;
 
   &:hover {
-    color: #fff;
+    color: var(--header-custom-text, #fff);
   }
 }
 
@@ -1138,7 +1138,7 @@
   justify-content: center;
   width: 34px;
   height: 26px;
-  color: #fff;
+  color: var(--header-custom-text, #fff);
   animation: accountingNoteVibrate 5s ease-in-out infinite;
   transform-origin: center;
 }

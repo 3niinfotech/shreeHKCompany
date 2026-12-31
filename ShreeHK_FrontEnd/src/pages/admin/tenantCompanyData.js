@@ -17,6 +17,13 @@ export const tenantCompanyFields = (branchOptions = []) => [
     span: 12,
     placeholder: "e.g. #1e3a8a (Leave blank for default)",
   },
+  {
+    type: "color",
+    label: "Header Text Color",
+    name: "header_text_color",
+    span: 12,
+    placeholder: "e.g. #ffffff (Leave blank for default)",
+  },
   { type: "input", label: "Type", name: "type", span: 12 },
   { type: "input", label: "Phone Number", name: "number", span: 12, required: true },
   { type: "textarea", label: "Name of Partner", name: "partner", span: 24 },

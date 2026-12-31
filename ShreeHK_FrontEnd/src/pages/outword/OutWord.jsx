@@ -65,6 +65,7 @@ const ExpandedRowContent = ({ rowId }) => {
                 dataSource={innerData}
                 pagination={false}
                 size="small"
+                bordered
                 rowKey={(row) => row.id ?? row.product_id ?? row.pid}
                 loading={isLoading}
                 className={styles.innerTable}

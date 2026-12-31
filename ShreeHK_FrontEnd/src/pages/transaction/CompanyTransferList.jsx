@@ -23,6 +23,7 @@ import { useNavigate } from 'react-router-dom';
 import AdvancedFilterPanel, { FilterField, filterPanelStyles } from '../../components/common/filters/AdvancedFilterPanel';
 import TransactionInvoicePreviewModal from '../../components/transaction/invoice/TransactionInvoicePreviewModal';
 import MemoConvertModal from '../../components/transaction/stock/MemoConvertModal';
+import CompanyCodeBadge from '../../components/common/CompanyCodeBadge';
 import { SkuLink } from '../../hooks/useSkuModalAction';
 import useAuthStore from '../../store/Auth.Store';
 import useBranchCompanies from '../../hooks/useBranchCompanies';
@@ -573,9 +574,12 @@ const CompanyTransferList = () => {
           const code = r.from_company_shortcut || r.from_company_code || r.company_shortcut || r.company_code || r.companyShortcut || meta?.code || '';
           const compDisplay = code || baseName || (compId ? `Company #${compId}` : '—');
           return (
-            <Tag color="blue" title={baseName || undefined} style={{ fontWeight: 600 }}>
-              {compDisplay}
-            </Tag>
+            <CompanyCodeBadge
+              companyId={compId}
+              code={compDisplay}
+              name={baseName}
+              title={baseName || undefined}
+            />
           );
         },
       },
