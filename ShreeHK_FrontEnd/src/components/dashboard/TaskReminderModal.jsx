@@ -21,32 +21,32 @@ export default function TaskReminderModal() {
     const user = useAuthStore((state) => state.user);
     const isSuperAdmin = user?.roll === 1 || Number(user?.roll) === 1;
 
-    useEffect(() => {
-        if (PAUSE_BACKGROUND_API) return undefined;
-
-        const todayStr = dayjs().format('YYYY-MM-DD');
-        const sessionKey = `reminder_shown_${todayStr}`;
-
-        // Only trigger popup for normal assigned users (Super Admin gets overview on dashboard/task board)
-        if (isSuperAdmin || sessionStorage.getItem(sessionKey)) {
-            return;
-        }
-
-        const timer = setTimeout(async () => {
-            try {
-                const res = await api.get(ENDPOINTS.quickNotes.todayReminders);
-                if (res.data?.status && Array.isArray(res.data?.Data) && res.data.Data.length > 0) {
-                    setReminders(res.data.Data);
-                    setVisible(true);
-                    sessionStorage.setItem(sessionKey, 'true');
-                }
-            } catch (err) {
-                console.error("Failed to fetch task reminders:", err);
-            }
-        }, 5000);
-
-        return () => clearTimeout(timer);
-    }, [isSuperAdmin]);
+    // Temporarily stopped /dashboard/quick-notes/today-reminders API call
+    // useEffect(() => {
+    //     if (PAUSE_BACKGROUND_API) return undefined;
+    //
+    //     const todayStr = dayjs().format('YYYY-MM-DD');
+    //     const sessionKey = `reminder_shown_${todayStr}`;
+    //
+    //     if (isSuperAdmin || sessionStorage.getItem(sessionKey)) {
+    //         return;
+    //     }
+    //
+    //     const timer = setTimeout(async () => {
+    //         try {
+    //             const res = await api.get(ENDPOINTS.quickNotes.todayReminders);
+    //             if (res.data?.status && Array.isArray(res.data?.Data) && res.data.Data.length > 0) {
+    //                 setReminders(res.data.Data);
+    //                 setVisible(true);
+    //                 sessionStorage.setItem(sessionKey, 'true');
+    //             }
+    //         } catch (err) {
+    //             console.error("Failed to fetch task reminders:", err);
+    //         }
+    //     }, 5000);
+    //
+    //     return () => clearTimeout(timer);
+    // }, [isSuperAdmin]);
 
     const handleMarkDone = async (task) => {
         setLoadingMap(prev => ({ ...prev, [task.id]: true }));

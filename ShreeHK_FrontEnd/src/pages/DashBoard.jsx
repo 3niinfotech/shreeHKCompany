@@ -24,7 +24,7 @@ import StockValueTrendCard from "../components/dashboard/StockValueTrendCard";
 import FlowBarCard from "../components/dashboard/FlowBarCard";
 import DuePaymentsPanel from "../components/dashboard/DuePaymentsPanel";
 import RecentTransactionsPanel from "../components/dashboard/RecentTransactionsPanel";
-import QuickNotesCard from "../components/dashboard/QuickNotesCard";
+// import QuickNotesCard from "../components/dashboard/QuickNotesCard";
 import TopPartiesPanel, { StockBreakdownCard } from "../components/dashboard/TopPartiesPanel";
 import QuickActionsBar from "../components/dashboard/QuickActionsBar";
 import { fmtCaratPcs, fmtMoney } from "../components/dashboard/dashboardFormatters";
@@ -281,9 +281,11 @@ const Dashboard = () => {
             onAddNew={() => navigate("/transaction/inward/import")}
           />
         </Col>
+        {/* Temporarily hidden Quick Notes API card
         <Col xs={24} lg={24} xl={8} className="dashboard-grid__col">
           <QuickNotesCard />
         </Col>
+        */}
       </Row>
 
       <div className="section-heading">

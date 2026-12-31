@@ -658,13 +658,17 @@ async function listGia(post, userContext = {}) {
      ORDER BY o.date DESC, o.id DESC LIMIT ? OFFSET ?`,
     [...params, limit, offset]
   );
+  const skipProducts = post.includeProducts === false;
   const data = [];
   for (const row of rows) {
     if (!row.products) continue;
-    const ids = row.products.split(",").filter(Boolean);
-    let products = await loadProductsByIds(ids);
-    products = await applyOutwardItemQtys(row.id, products);
-    if (!products.length) continue;
+    let products = [];
+    if (!skipProducts) {
+      const ids = row.products.split(",").filter(Boolean);
+      products = await loadProductsByIds(ids);
+      products = await applyOutwardItemQtys(row.id, products);
+      if (!products.length) continue;
+    }
     data.push(normalizeOutwardRow(row, products));
   }
   return { ok: true, Data: data, TotalItems: countRows[0]?.total || 0 };
@@ -722,10 +726,14 @@ async function listInwardStock(post, userContext = {}) {
      ORDER BY i.date DESC, i.id DESC`,
     params
   );
+  const skipProducts = post.includeProducts === false;
   const data = [];
   for (const row of rows) {
-    let products = await loadProductsForInwardRow(row, true);
-    products = await applyInwardItemQtys(row.id, products);
+    let products = [];
+    if (!skipProducts) {
+      products = await loadProductsForInwardRow(row, true);
+      products = await applyInwardItemQtys(row.id, products);
+    }
     // Always show in-memo invoice even if product join is empty (stock-add / sibling company)
     data.push(normalizeInwardRow(row, products));
   }
@@ -800,10 +808,14 @@ async function listPurchaseStock(post, userContext = {}) {
      ORDER BY i.date DESC, i.id DESC ${limitClause}`,
     listParams
   );
+  const skipProducts = post.includeProducts === false;
   const data = [];
   for (const row of rows) {
-    let products = await loadProductsForInwardRow(row, false);
-    products = await applyInwardItemQtys(row.id, products);
+    let products = [];
+    if (!skipProducts) {
+      products = await loadProductsForInwardRow(row, false);
+      products = await applyInwardItemQtys(row.id, products);
+    }
     // Always show the purchase invoice (10008 + 10009) even if product join is empty
     data.push(normalizeInwardRow(row, products));
   }
@@ -911,35 +923,39 @@ async function listOutwardStock(post, stockType, userContext = {}) {
      ORDER BY o.date DESC, o.id DESC LIMIT ? OFFSET ?`,
     [...params, limit, offset]
   );
+  const skipProducts = post.includeProducts === false;
   const data = [];
   for (const row of rows) {
-    const ids = String(row.products || "")
-      .split(",")
-      .map((x) => String(x).trim())
-      .filter(Boolean);
-    let products = ids.length ? await loadProductsByIds(ids) : [];
-    products = await applyOutwardItemQtys(row.id, products);
-    if (!products.length) {
-      try {
-        const items = await query(
-          "SELECT * FROM dai_outward_item WHERE outward_id = ? ORDER BY id ASC",
-          [row.id]
-        );
-        if (items.length) {
-          products = items.map((it) => ({
-            id: it.product_id,
-            sku: it.sku || "",
-            parent_sku: null,
-            polish_pcs: Number(it.pcs) || 0,
-            polish_carat: Number(it.carat) || 0,
-            sell_price: Number(it.price) || 0,
-            sell_amount: Number(it.amount) || 0,
-            price: Number(it.price) || 0,
-            amount: Number(it.amount) || 0,
-          }));
+    let products = [];
+    if (!skipProducts) {
+      const ids = String(row.products || "")
+        .split(",")
+        .map((x) => String(x).trim())
+        .filter(Boolean);
+      products = ids.length ? await loadProductsByIds(ids) : [];
+      products = await applyOutwardItemQtys(row.id, products);
+      if (!products.length) {
+        try {
+          const items = await query(
+            "SELECT * FROM dai_outward_item WHERE outward_id = ? ORDER BY id ASC",
+            [row.id]
+          );
+          if (items.length) {
+            products = items.map((it) => ({
+              id: it.product_id,
+              sku: it.sku || "",
+              parent_sku: null,
+              polish_pcs: Number(it.pcs) || 0,
+              polish_carat: Number(it.carat) || 0,
+              sell_price: Number(it.price) || 0,
+              sell_amount: Number(it.amount) || 0,
+              price: Number(it.price) || 0,
+              amount: Number(it.amount) || 0,
+            }));
+          }
+        } catch (err) {
+          console.error("listOutwardStock outward_item fallback:", err?.message || err);
         }
-      } catch (err) {
-        console.error("listOutwardStock outward_item fallback:", err?.message || err);
       }
     }
     // Keep memo/sale row visible even if product join is empty
@@ -1247,8 +1263,11 @@ async function returnInwardMemo(post, userContext = {}) {
       }
     }
 
+    const shouldSoftDelete = updateProduct.length === 0;
     await q(
-      "UPDATE dai_inward SET return_products=?, products=? WHERE id = ?",
+      shouldSoftDelete
+        ? "UPDATE dai_inward SET return_products=?, products=?, deleted=1 WHERE id = ?"
+        : "UPDATE dai_inward SET return_products=?, products=? WHERE id = ?",
       [[...new Set(returnProducts)].join(","), updateProduct.join(","), post.id]
     );
 
@@ -2821,11 +2840,65 @@ function getPrintStub(type, id) {
   };
 }
 
+async function getRowProducts(post = {}, userContext = {}) {
+  const rowId = Number(post.id || 0);
+  if (!rowId) return { ok: true, Data: [] };
+  const kind = String(post.kind || "outward").toLowerCase();
+  const companyIds = await resolveListCompanyIds(userContext, DEFAULT_COMPANY_ID);
+  const compClause = companyInClause("t", companyIds);
+
+  if (kind === "inward" || kind === "purchase") {
+    const rows = await query(
+      `SELECT t.* FROM dai_inward t WHERE t.id = ? AND ${compClause.clause} AND (t.deleted = 0 OR t.deleted IS NULL) LIMIT 1`,
+      [rowId, ...compClause.params]
+    );
+    if (!rows.length) return { ok: true, Data: [] };
+    let products = await loadProductsForInwardRow(rows[0], kind === "inward");
+    products = await applyInwardItemQtys(rows[0].id, products);
+    return { ok: true, Data: mapProducts(products) };
+  }
+
+  const rows = await query(
+    `SELECT t.* FROM dai_outward t WHERE t.id = ? AND ${compClause.clause} LIMIT 1`,
+    [rowId, ...compClause.params]
+  );
+  if (!rows.length) return { ok: true, Data: [] };
+  const row = rows[0];
+  const ids = String(row.products || "")
+    .split(",")
+    .map((x) => String(x).trim())
+    .filter(Boolean);
+  let products = ids.length ? await loadProductsByIds(ids) : [];
+  products = await applyOutwardItemQtys(row.id, products);
+  if (!products.length && kind !== "gia") {
+    try {
+      const items = await query("SELECT * FROM dai_outward_item WHERE outward_id = ? ORDER BY id ASC", [row.id]);
+      if (items.length) {
+        products = items.map((it) => ({
+          id: it.product_id,
+          sku: it.sku || "",
+          parent_sku: null,
+          polish_pcs: Number(it.pcs) || 0,
+          polish_carat: Number(it.carat) || 0,
+          sell_price: Number(it.price) || 0,
+          sell_amount: Number(it.amount) || 0,
+          price: Number(it.price) || 0,
+          amount: Number(it.amount) || 0,
+        }));
+      }
+    } catch (_) {
+      /* ignore */
+    }
+  }
+  return { ok: true, Data: mapProducts(products) };
+}
+
 module.exports = {
   listGia,
   listInwardStock,
   listPurchaseStock,
   listOutwardStock,
+  getRowProducts,
   returnGia,
   returnInwardMemo,
   returnOutwardMemo,

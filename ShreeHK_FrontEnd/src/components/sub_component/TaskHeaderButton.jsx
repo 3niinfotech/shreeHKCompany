@@ -163,54 +163,54 @@ const TaskHeaderButton = ({ buttonClassName, badgeClassName }) => {
     });
   }, [queryClient]);
 
-  const fetchTasks = useCallback(async () => {
-    if (isFetchingRef.current) return;
-    isFetchingRef.current = true;
-    setLoading(true);
-    try {
-      const res = await api.get(ENDPOINTS.quickNotes.list);
-      const data = Array.isArray(res?.data?.Data) ? res.data.Data : [];
-      const pendingCount = data.filter(isTaskPending).length;
-
-      if (hasFetchedOnceRef.current && pendingCount > previousPendingCountRef.current) {
-        playNotificationSound();
-      }
-
-      previousPendingCountRef.current = pendingCount;
-      hasFetchedOnceRef.current = true;
-      setTasks(data);
-      // Push latest poll into React Query so Task Manager / Dashboard UI updates too
-      syncQuickNotesCache(data);
-    } catch {
-      // Keep task button usable even if API fails.
-    } finally {
-      isFetchingRef.current = false;
-      setLoading(false);
-    }
-  }, [syncQuickNotesCache]);
-
-  useEffect(() => {
-    if (PAUSE_BACKGROUND_API) return undefined;
-
-    fetchTasks();
-    const interval = setInterval(fetchTasks, POLLING_MS);
-
-    const onFocus = () => fetchTasks();
-    window.addEventListener("focus", onFocus);
-
-    return () => {
-      clearInterval(interval);
-      window.removeEventListener("focus", onFocus);
-    };
-  }, [fetchTasks]);
+  // Temporarily stopped /dashboard/quick-notes API call
+  // const fetchTasks = useCallback(async () => {
+  //   if (isFetchingRef.current) return;
+  //   isFetchingRef.current = true;
+  //   setLoading(true);
+  //   try {
+  //     const res = await api.get(ENDPOINTS.quickNotes.list);
+  //     const data = Array.isArray(res?.data?.Data) ? res.data.Data : [];
+  //     const pendingCount = data.filter(isTaskPending).length;
+  //
+  //     if (hasFetchedOnceRef.current && pendingCount > previousPendingCountRef.current) {
+  //       playNotificationSound();
+  //     }
+  //
+  //     previousPendingCountRef.current = pendingCount;
+  //     hasFetchedOnceRef.current = true;
+  //     setTasks(data);
+  //     syncQuickNotesCache(data);
+  //   } catch {
+  //     // Keep task button usable even if API fails.
+  //   } finally {
+  //     isFetchingRef.current = false;
+  //     setLoading(false);
+  //   }
+  // }, [syncQuickNotesCache]);
+  //
+  // useEffect(() => {
+  //   if (PAUSE_BACKGROUND_API) return undefined;
+  //
+  //   fetchTasks();
+  //   const interval = setInterval(fetchTasks, POLLING_MS);
+  //
+  //   const onFocus = () => fetchTasks();
+  //   window.addEventListener("focus", onFocus);
+  //
+  //   return () => {
+  //     clearInterval(interval);
+  //     window.removeEventListener("focus", onFocus);
+  //   };
+  // }, [fetchTasks]);
 
   const pendingCount = tasks.filter(isTaskPending).length;
 
   const handleOpenChange = (nextOpen) => {
     setOpen(nextOpen);
-    if (nextOpen) {
-      fetchTasks();
-    }
+    // if (nextOpen) {
+    //   fetchTasks();
+    // }
   };
 
   const handleTaskClick = () => {

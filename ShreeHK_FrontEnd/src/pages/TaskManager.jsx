@@ -45,7 +45,6 @@ import { formatDateDisplay } from '../utils/dateDisplayFormat';
 import { useNavigate } from 'react-router-dom';
 import { useFetchApi, usePostApiRequest, usePutApiRequest, useDeleteApiRequest } from '../api/ApiFunction';
 import { ENDPOINTS } from '../api/endpoints';
-import { bgRefetchInterval } from '../api/pauseBackgroundApi';
 import '../assets/scss/pages/dashboard.scss';
 import PageHeroHeader from '../components/common/PageHeroHeader';
 import DeleteConfirmModal from '../components/common/masterCommon/DeleteConfirmModal';
@@ -69,20 +68,25 @@ export default function TaskManager() {
     const user = useAuthStore((state) => state.user);
     const isSuperAdmin = user?.roll === 1 || Number(user?.roll) === 1;
 
-    const { data: apiResponse, isLoading, isFetching, refetch, dataUpdatedAt } = useFetchApi(
-        'quickNotes',
-        ENDPOINTS.quickNotes.list,
-        {},
-        'GET',
-        {
-            staleTime: 0,
-            gcTime: 0,
-            refetchOnMount: 'always',
-            refetchInterval: bgRefetchInterval(10000),
-            refetchIntervalInBackground: true,
-            placeholderData: undefined,
-        }
-    );
+    // Temporarily stopped /dashboard/quick-notes API call
+    // const { data: apiResponse, isLoading, isFetching, refetch, dataUpdatedAt } = useFetchApi(
+    //     'quickNotes',
+    //     ENDPOINTS.quickNotes.list,
+    //     {},
+    //     'GET',
+    //     {
+    //         enabled: false,
+    //         staleTime: 0,
+    //         gcTime: 0,
+    //         refetchOnMount: false,
+    //         placeholderData: undefined,
+    //     }
+    // );
+    const apiResponse = null;
+    const isLoading = false;
+    const isFetching = false;
+    const refetch = async () => ({ data: { Data: [] } });
+    const dataUpdatedAt = 0;
     const { data: usersRes } = useFetchApi('usersList', ENDPOINTS.admin.users, {}, 'GET', { enabled: isSuperAdmin });
 
     const createMutation = usePostApiRequest(ENDPOINTS.quickNotes.create, 'quickNotes');
