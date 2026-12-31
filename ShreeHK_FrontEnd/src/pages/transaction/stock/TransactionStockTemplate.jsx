@@ -157,10 +157,29 @@ const TransactionStockTemplate = ({
     });
     return map;
   }, [branchCompanies]);
-  const [selectedCompany, setSelectedCompany] = useState('');
-  const [fromCompany, setFromCompany] = useState('');
-  const [toCompany, setToCompany] = useState('');
-  const initializedCompanyRef = useRef(null);
+  const isInterTransfer =
+    stockType === 'inter_transfer' ||
+    stockType === 'inter_memo' ||
+    listPayload?.stockType === 'inter_transfer' ||
+    listPayload?.stockType === 'inter_memo';
+
+  const isPurchaseInterTransfer = Boolean(
+    isInterTransfer &&
+    (queryKey === 'INTER_TRANSFER_PURCHASE' ||
+      title === 'Inter Transfer Purchase' ||
+      (typeof window !== 'undefined' && window.location.pathname.includes('/inter-transfer/purchase')))
+  );
+
+  const [selectedCompany, setSelectedCompany] = useState(() =>
+    !isInterTransfer && defaultCompanyId ? Number(defaultCompanyId) : ''
+  );
+  const [fromCompany, setFromCompany] = useState(() =>
+    isInterTransfer && !isPurchaseInterTransfer && defaultCompanyId ? Number(defaultCompanyId) : ''
+  );
+  const [toCompany, setToCompany] = useState(() =>
+    isPurchaseInterTransfer && defaultCompanyId ? Number(defaultCompanyId) : ''
+  );
+  const initializedCompanyRef = useRef(defaultCompanyId || null);
   const [party, setParty] = useState('');
   const [invoice, setInvoice] = useState(() => (searchParams.get('invoice') || '').trim());
   const [filterType, setFilterType] = useState(() => (searchParams.get('type') || '').trim());
@@ -176,6 +195,9 @@ const TransactionStockTemplate = ({
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [selectedProducts, setSelectedProducts] = useState({});
   const [expandedRowKeys, setExpandedRowKeys] = useState([]);
+  const [childProductsByGroupId, setChildProductsByGroupId] = useState({});
+  const [loadingChildIds, setLoadingChildIds] = useState({});
+  const inFlightChildRef = useRef(new Set());
   const [deleteModal, setDeleteModal] = useState({ open: false, record: null });
   const [invoiceModal, setInvoiceModal] = useState({ open: false, record: null });
   const [giaReturnModal, setGiaReturnModal] = useState({ open: false, record: null, productIds: [] });
@@ -241,19 +263,6 @@ const TransactionStockTemplate = ({
   const listLimit = infiniteScroll ? SCROLL_LIMIT : pageSize;
   const listStart = infiniteScroll ? offset : (page - 1) * pageSize;
 
-  const isInterTransfer =
-    stockType === 'inter_transfer' ||
-    stockType === 'inter_memo' ||
-    listPayload?.stockType === 'inter_transfer' ||
-    listPayload?.stockType === 'inter_memo';
-
-  const isPurchaseInterTransfer = Boolean(
-    isInterTransfer &&
-    (queryKey === 'INTER_TRANSFER_PURCHASE' ||
-      title === 'Inter Transfer Purchase' ||
-      (typeof window !== 'undefined' && window.location.pathname.includes('/inter-transfer/purchase')))
-  );
-
   useEffect(() => {
     if (defaultCompanyId && initializedCompanyRef.current !== defaultCompanyId) {
       initializedCompanyRef.current = defaultCompanyId;
@@ -308,6 +317,7 @@ const TransactionStockTemplate = ({
       ...(stockType ? { stockType } : {}),
       ...(filterType ? { type: filterType } : {}),
       ...(showSkuFilter && skuSearch.trim() ? { sku: skuSearch.trim() } : {}),
+      includeProducts: Boolean(showSkuFilter && skuSearch.trim()),
       ...(fromDate ? { fromDate: dayjs(fromDate).format('YYYY-MM-DD') } : {}),
       ...(toDate ? { toDate: dayjs(toDate).format('YYYY-MM-DD') } : {}),
     };
@@ -337,12 +347,18 @@ const TransactionStockTemplate = ({
   const [actionLoading, setActionLoading] = useState(false);
 
   const { data: companyData } = useFetchApi('GetCompany', ENDPOINTS.company.options);
+  const hasInitialCompanyReady = isPurchaseInterTransfer
+    ? Boolean(toCompany)
+    : isInterTransfer
+      ? Boolean(fromCompany)
+      : Boolean(selectedCompany);
+
   const { data: listData, isLoading, refetch, isFetching } = useFetchApi(
     [queryKey, payload],
     listEndpoint,
     payload,
     'POST',
-    { enabled: true, staleTime: 60 * 1000, placeholderData: (prev) => prev }
+    { enabled: hasInitialCompanyReady || !defaultCompanyId, staleTime: 60 * 1000, placeholderData: (prev) => prev }
   );
 
   const { mutate: deleteRecord, isPending: isDeleting } = useDeleteApiRequest(deleteEndpoint, deleteQueryKey || queryKey, { queryParam: 'deleteId' });
@@ -846,10 +862,17 @@ const TransactionStockTemplate = ({
   }, [listData, offset, infiniteScroll, listLimit]);
 
   const groups = useMemo(() => {
-    if (infiniteScroll) return allGroups;
-    const d = listData?.Data || listData?.data;
-    return Array.isArray(d) ? d : [];
-  }, [infiniteScroll, allGroups, listData]);
+    const base = infiniteScroll
+      ? allGroups
+      : Array.isArray(listData?.Data || listData?.data)
+        ? (listData?.Data || listData?.data)
+        : [];
+    return base.map((g) =>
+      g && (!g.products || !g.products.length) && childProductsByGroupId[g.id]
+        ? { ...g, products: childProductsByGroupId[g.id] }
+        : g
+    );
+  }, [infiniteScroll, allGroups, listData, childProductsByGroupId]);
 
   useEffect(() => {
     if (!showSkuFilter || !skuSearch.trim() || !groups.length) return;
@@ -884,6 +907,8 @@ const TransactionStockTemplate = ({
     setIsRefreshing(true);
     setExpandedRowKeys([]);
     setSelectedProducts({});
+    setChildProductsByGroupId({});
+    inFlightChildRef.current.clear();
     setHasMore(true);
     setScrollFetching(false);
     setOffset(0);
@@ -951,9 +976,50 @@ const TransactionStockTemplate = ({
 
   const getSelected = (groupId) => selectedProducts[groupId] || [];
 
+  const rowKind = useMemo(() => {
+    const ep = String(listEndpoint || '');
+    if (ep.includes('/gia/')) return 'gia';
+    if (ep.includes('/purchase-stock/')) return 'purchase';
+    if (isInward) return 'inward';
+    return 'outward';
+  }, [listEndpoint, isInward]);
+
+  const fetchChildProducts = useCallback(
+    async (groupId, record = null) => {
+      if (!groupId) return [];
+      const existing = (record?.products && record.products.length)
+        ? record.products
+        : childProductsByGroupId[groupId];
+      if (existing && existing.length) return existing;
+      if (inFlightChildRef.current.has(groupId)) return [];
+      inFlightChildRef.current.add(groupId);
+      setLoadingChildIds((prev) => ({ ...prev, [groupId]: true }));
+      try {
+        const res = await api.post(ENDPOINTS.transactionStock.rowProducts, { id: groupId, kind: rowKind });
+        const rows = Array.isArray(res?.data?.Data) ? res.data.Data : [];
+        setChildProductsByGroupId((prev) => ({ ...prev, [groupId]: rows }));
+        return rows;
+      } catch (err) {
+        toastApiError(err);
+        return [];
+      } finally {
+        inFlightChildRef.current.delete(groupId);
+        setLoadingChildIds((prev) => ({ ...prev, [groupId]: false }));
+      }
+    },
+    [childProductsByGroupId, rowKind]
+  );
+
   const openDelete = (record) => setDeleteModal({ open: true, record });
   const closeDelete = () => setDeleteModal({ open: false, record: null });
-  const openInvoice = (record) => setInvoiceModal({ open: true, record });
+  const openInvoice = async (record) => {
+    if (record && (!record.products || !record.products.length)) {
+      const rows = await fetchChildProducts(record.id, record);
+      setInvoiceModal({ open: true, record: { ...record, products: rows } });
+      return;
+    }
+    setInvoiceModal({ open: true, record });
+  };
   const closeInvoice = () => setInvoiceModal({ open: false, record: null });
 
   const invoiceCompany = useMemo(
@@ -1564,10 +1630,14 @@ const TransactionStockTemplate = ({
   const toggleMainRowExpand = useCallback((record) => {
     const key = record?.id;
     if (key == null) return;
+    const isExpanding = !expandedRowKeys.includes(key);
     setExpandedRowKeys((prev) =>
-      (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]),
+      (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key])
     );
-  }, []);
+    if (isExpanding) {
+      fetchChildProducts(key, record);
+    }
+  }, [expandedRowKeys, fetchChildProducts]);
 
   const getMainRowProps = useCallback(
     (record) => ({
@@ -1588,7 +1658,10 @@ const TransactionStockTemplate = ({
   );
 
   const renderExpandedRow = (group) => {
-    const products = (group.products || []).filter((product) => skuMatchesProduct(product, skuSearch));
+    const rawProducts = (group.products && group.products.length)
+      ? group.products
+      : (childProductsByGroupId[group.id] || []);
+    const products = rawProducts.filter((product) => skuMatchesProduct(product, skuSearch));
     const columns = buildGroupColumns(group);
     const childTotals = products.reduce((acc, p) => {
       acc.pcs += Number(p.polish_pcs || 0);
@@ -1610,6 +1683,7 @@ const TransactionStockTemplate = ({
           <Table
             columns={columns}
             dataSource={products}
+            loading={Boolean(loadingChildIds[group.id])}
             rowKey="id"
             pagination={false}
             size="middle"
@@ -2361,6 +2435,9 @@ const TransactionStockTemplate = ({
               expandedRowClassName: () => styles.expandedRow,
               expandedRowKeys,
               onExpandedRowsChange: setExpandedRowKeys,
+              onExpand: (expanded, record) => {
+                if (expanded) fetchChildProducts(record.id, record);
+              },
             }}
             pagination={showSkeleton || infiniteScroll ? false : {
               current: page,

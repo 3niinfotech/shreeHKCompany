@@ -88,6 +88,7 @@ export const ENDPOINTS = {
         update: "/inward/update",
     },
     transactionStock: {
+        rowProducts: "/transaction/stock/row-products",
         gia: {
             list: "/transaction/gia/list",
             return: "/transaction/gia/return",

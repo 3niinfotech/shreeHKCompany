@@ -15,7 +15,6 @@ import { formatDateDisplay } from "../../utils/dateDisplayFormat";
 import useAuthStore from "../../store/Auth.Store";
 import { useFetchApi, usePostApiRequest, usePutApiRequest, useDeleteApiRequest } from "../../api/ApiFunction";
 import { ENDPOINTS } from "../../api/endpoints";
-import { bgRefetchInterval } from "../../api/pauseBackgroundApi";
 import { SkeletonBlock } from "../common/skeleton";
 
 const NotesTableSkeleton = ({ isSuperAdmin }) => (
@@ -50,19 +49,22 @@ const QuickNotesCard = () => {
   const authUser = useAuthStore((state) => state.user);
   const isSuperAdmin = authUser?.roll === 1 || Number(authUser?.roll) === 1;
 
-  const { data: apiResponse, isLoading, dataUpdatedAt } = useFetchApi(
-    "quickNotes",
-    ENDPOINTS.quickNotes.list,
-    {},
-    "GET",
-    {
-      staleTime: 0,
-      refetchOnMount: "always",
-      refetchInterval: bgRefetchInterval(10000),
-      refetchIntervalInBackground: true,
-      placeholderData: undefined,
-    }
-  );
+  // Temporarily stopped /dashboard/quick-notes API call
+  // const { data: apiResponse, isLoading, dataUpdatedAt } = useFetchApi(
+  //   "quickNotes",
+  //   ENDPOINTS.quickNotes.list,
+  //   {},
+  //   "GET",
+  //   {
+  //     enabled: false,
+  //     staleTime: 0,
+  //     refetchOnMount: false,
+  //     placeholderData: undefined,
+  //   }
+  // );
+  const apiResponse = null;
+  const isLoading = false;
+  const dataUpdatedAt = 0;
   const { data: usersRes } = useFetchApi("usersList", ENDPOINTS.admin.users, {}, "GET", { enabled: isSuperAdmin });
 
   const createMutation = usePostApiRequest(ENDPOINTS.quickNotes.create, "quickNotes");

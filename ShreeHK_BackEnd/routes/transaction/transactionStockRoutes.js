@@ -49,6 +49,16 @@ transactionStockRouter.post("/transaction/outward-stock/list", authenticateToken
   }
 });
 
+transactionStockRouter.post("/transaction/stock/row-products", authenticateToken, async (req, res) => {
+  try {
+    const result = await stockService.getRowProducts(req.body, buildUserContext(req));
+    return res.status(200).json({ status: true, Data: result.Data });
+  } catch (error) {
+    console.error("row products error:", error);
+    return res.status(500).json({ status: false, message: error.message });
+  }
+});
+
 transactionStockRouter.post("/transaction/gia/return", authenticateToken, async (req, res) => {
   try {
     const result = await stockService.returnGia(req.body, buildUserContext(req));
