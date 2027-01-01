@@ -379,6 +379,17 @@ export const ENDPOINTS = {
         activityLogTrackUi: "/admin/activity-log/track-ui",
         activityLogDetail: (id) => `/admin/activity-log/${id}`,
     },
+    rapnetSync: {
+        config: "/admin/rapnet-sync/config",
+        saveConfig: "/admin/rapnet-sync/config",
+        start: "/admin/rapnet-sync/start",
+        pause: "/admin/rapnet-sync/pause",
+        preview: "/admin/rapnet-sync/preview",
+        run: "/admin/rapnet-sync/run",
+        clearAll: "/admin/rapnet-sync/clear-all",
+        logs: "/admin/rapnet-sync/logs",
+        logDetail: (id) => `/admin/rapnet-sync/logs/${id}`,
+    },
     role: {
         list: "/role-list",
         add: "/role-add",

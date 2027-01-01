@@ -44,6 +44,7 @@ const integrationRouter = require("./routes/integration/integrationRoutes.js");
 const labCertificateRouter = require("./routes/lab/labRoutes.js");
 const tenantCompanyRouter = require("./routes/admin/tenantCompanyRoutes.js");
 const branchRouter = require("./routes/admin/branchRoutes.js");
+const rapnetSyncRouter = require("./routes/admin/rapnetSyncRoutes.js");
 const companyTransferRouter = require("./routes/transaction/companyTransferRoutes.js");
 const legacyApps = require("./config/legacyApps.js");
 const { authenticateToken, isSuperAdmin, enforceApiPermission } = require("./authMiddleware.js");
@@ -132,6 +133,7 @@ app.use("/", accSubgroupRouter);
 app.use("/", portalRouter);
 app.use("/", tenantCompanyRouter);
 app.use("/", branchRouter);
+app.use("/", rapnetSyncRouter);
 app.use("/", activityLogRouter);
 app.use("/", integrationRouter);
 app.use("/api/lab", labCertificateRouter);
@@ -222,6 +224,21 @@ if (process.env.ENABLE_HOLD_CRON !== "false") {
   };
   scheduleNext();
   console.log("Hold cron scheduler enabled (daily 00:05 + startup check)");
+}
+
+const enableRapnetSyncCron = process.env.ENABLE_RAPNET_SYNC_CRON !== "false";
+
+if (enableRapnetSyncCron) {
+  const { runRapnetSyncCron } = require("./jobs/rapnetSyncCron.js");
+  // Poll every 60s; runRapnetSync checks DB sync_status (RUNNING/PAUSED) & configured interval
+  const pollMs = 60 * 1000;
+  setTimeout(() => {
+    runRapnetSyncCron().catch((e) => console.error("[rapnetSyncCron]", e));
+  }, 15000);
+  setInterval(() => {
+    runRapnetSyncCron().catch((e) => console.error("[rapnetSyncCron]", e));
+  }, pollMs);
+  console.log("RapNet sync scheduler enabled (checks DB schedule every 60s; defaults to PAUSED)");
 }
 
 app.listen(PORT, async () => {

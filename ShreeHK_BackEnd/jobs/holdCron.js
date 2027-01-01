@@ -14,6 +14,7 @@ const helper = require("../helper.js");
 const holdRepository = require("../routes/outward/holdRepository.js");
 const productHelper = require("../productHelper.js");
 const { logAudit } = require("../services/auditIntegration.js");
+const { scheduleImmediateProductSync } = require("../services/rapnet/rapnetStockSyncService.js");
 
 async function runHoldCron() {
   const nowLocal = new Date();
@@ -33,7 +34,10 @@ async function runHoldCron() {
     const productId = parseInt(row.product_id, 10);
     if (!productId) continue;
 
-    await q(`UPDATE dai_product SET hold = 0 WHERE id = ? AND (deleted = 0 OR deleted IS NULL)`, [productId]);
+    await q(
+      `UPDATE dai_product SET hold = 0, site_upload = 0, rapnet_upload = 0 WHERE id = ? AND (deleted = 0 OR deleted IS NULL)`,
+      [productId]
+    );
 
     let sku = "";
     let detail = null;
@@ -83,6 +87,9 @@ async function runHoldCron() {
   }
 
   console.log(`[holdCron] Processed ${processed} expired hold(s)`);
+  if (processed > 0) {
+    scheduleImmediateProductSync({ reason: "auto_unhold", userId: 1 });
+  }
   return { processed };
 }
 

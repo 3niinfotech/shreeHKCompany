@@ -8,6 +8,7 @@ const stockMovement = require("../../services/stockMovementService.js");
 const stockPostingService = require("../../services/accounting/stockPostingService.js");
 const { getBranchCompanyIds } = require("../../tenantHelper.js");
 const { getAuditFlag, computeExpectedInvoiceTotal } = require("../../services/auditFlagService.js");
+const { scheduleImmediateProductSync } = require("../../services/rapnet/rapnetStockSyncService.js");
 const { DEFAULT_COMPANY_ID, DEFAULT_USER_ID } = helper;
 
 function normalizeCompanyIds(companyIdOrIds) {
@@ -1180,6 +1181,7 @@ async function sendTo(rawPost, userContext = {}) {
 
     const allTransfers = outwardId.transferResults || (outwardId.transferResult ? [outwardId.transferResult] : []);
     if (allTransfers.length > 0) {
+      scheduleImmediateProductSync({ reason: `outward_${type}`, userId });
       const tNos = allTransfers.map((t) => t.transfer_no).filter(Boolean).join(", ");
       const firstTransfer = allTransfers[0];
       const fromNames = [
@@ -1196,6 +1198,7 @@ async function sendTo(rawPost, userContext = {}) {
       };
     }
 
+    scheduleImmediateProductSync({ reason: `outward_${type}`, userId });
     return {
       ok: true,
       id: outwardId.Oid,
@@ -1417,6 +1420,7 @@ async function holdProducts(post, userContext = {}) {
     return { ok: false, message: err.message || String(err) };
   }
 
+  scheduleImmediateProductSync({ reason: status ? "hold" : "unhold", userId });
   return { ok: true, message: "Hold updated successfully" };
 }
 

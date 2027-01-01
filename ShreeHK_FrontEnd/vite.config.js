@@ -100,6 +100,7 @@ export default defineConfig({
       '/admin/tenant-company': apiProxy(),
       '/admin/branch': apiProxy(),
       '/admin/activity-log': apiProxy(),
+      '/admin/rapnet-sync': apiProxy(),
       '/portal': apiProxy(),
       '/config': apiProxy(),
       '/integration': apiProxy(),

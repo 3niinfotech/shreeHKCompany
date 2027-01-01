@@ -95,6 +95,7 @@ const ActivityHistory = React.lazy(() => import("../pages/admin/ActivityHistory"
 const LegacyAppsScope = React.lazy(() => import("../pages/admin/LegacyAppsScope"));
 const TenantCompanyList = React.lazy(() => import("../pages/admin/TenantCompanyList"));
 const BranchList = React.lazy(() => import("../pages/admin/BranchList"));
+const RapnetSync = React.lazy(() => import("../pages/admin/RapnetSync"));
 
 // --- 8. OUTWARD DROPDOWN PAGE ---
 const Outward = React.lazy(() => import("../pages/outword/OutWord"));
@@ -360,6 +361,7 @@ export const allProtectedRoutes = [
       { path: "/admin/fiscal-year", name: "Financial Year", element: <FiscalYearAdmin />, requiredRole: ROLE_ACCESS.SUPER_ADMIN, permissionKey: "admin.fiscal_year" },
       { path: "/admin/activity-history", name: "Activity History", element: <ActivityHistory />, permissionKeys: ["admin.activity_history", "admin.auditor"] },
       { path: "/admin/legacy-apps", name: "Legacy Apps", element: <LegacyAppsScope />, requiredRole: ROLE_ACCESS.SUPER_ADMIN, permissionKey: "admin.legacy_apps" },
+      { path: "/admin/rapnet-sync", name: "RapNet Sync", element: <RapnetSync />, requiredRole: ROLE_ACCESS.SUPER_ADMIN },
     ]
   },
   { path: "/outward", name: "Outward", icon: "ExternalLink", element: <Outward />, permissionKey: "outward.main" },

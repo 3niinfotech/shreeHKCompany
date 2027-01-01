@@ -18,6 +18,7 @@ function companyInClause(alias, companyIds) {
 const { logAudit, logAuditInTx } = require("../../services/auditIntegration.js");
 const { diffFields } = require("../../services/auditService.js");
 const { getAuditFlag, computeExpectedInvoiceTotal } = require("../../services/auditFlagService.js");
+const { scheduleImmediateProductSync } = require("../../services/rapnet/rapnetStockSyncService.js");
 
 const addHistoryAudited = async (
   history,
@@ -1709,6 +1710,10 @@ async function returnOutwardMemo(post, userContext = {}) {
       userId: userContext.userId || null,
     });
   });
+  scheduleImmediateProductSync({
+    reason: isSaleVoucher ? "sale_return" : "memo_return",
+    userId: userContext.userId,
+  });
   return { ok: true, message: isSaleVoucher ? "Sale return completed" : "Out memo return completed" };
 }
 
@@ -2205,7 +2210,9 @@ async function outwardMemoToSale(post, userContext = {}) {
       mode: "create",
     });
 
-    return { ok: true, message: "Memo converted to sale", id: newOutwardId };
+    const outResult = { ok: true, message: "Memo converted to sale", id: newOutwardId };
+    scheduleImmediateProductSync({ reason: "memo_to_sale", userId });
+    return outResult;
   });
 }
 
@@ -2834,6 +2841,7 @@ async function deleteOutwardStock(id, options = {}) {
   } catch (e) {
     console.error("deleteOutwardStock audit:", e);
   }
+  scheduleImmediateProductSync({ reason: "delete_outward", userId: options.userId });
   return { ok: true, message: "Outward record deleted and stock restored" };
 }
 
