@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from "react";
-import { Button, Checkbox, Form, Input, InputNumber, Select, Space, Tabs, Tag, Tree, TreeSelect } from "antd";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Button, Checkbox, Col, Form, Input, InputNumber, Row, Select, Space, Tabs, Tag, Tree, TreeSelect } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
 import { FolderTree, Lock, Plus, BookOpen, Pencil, Trash2 } from "lucide-react";
 import { BaseModal, ConfirmDeleteModal } from "../../components/common/modals";
@@ -9,6 +9,7 @@ import { ENDPOINTS } from "../../api/endpoints";
 import useModal from "../../hooks/common/useModal";
 import useAuthUser from "../../hooks/useAuthUser";
 import { toastError, toastSuccess } from "../../utils/toastNotify";
+import styles from "./AccGroup.module.scss";
 
 const NATURE_COLORS = {
   Asset: "green",
@@ -37,6 +38,42 @@ const AccGroup = () => {
   const [editGroup, setEditGroup] = useState(null);
   const [editLedger, setEditLedger] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [expandedGroupKeys, setExpandedGroupKeys] = useState([]);
+  const [ledgerTableScrollY, setLedgerTableScrollY] = useState(undefined);
+  const ledgerWrapRef = useRef(null);
+
+  useEffect(() => {
+    if (activeTab !== "ledgers") return;
+    const measure = () => {
+      const wrap = ledgerWrapRef.current;
+      if (!wrap) return;
+      const container = wrap.querySelector(".erp-table-container");
+      if (!container) return;
+      const rectHeight = container.getBoundingClientRect().height;
+      if (rectHeight <= 0) return;
+      const header = container.querySelector(".ant-table-header");
+      const headerH = header instanceof HTMLElement ? header.offsetHeight : 39;
+      const nextY = Math.floor(rectHeight - headerH - 2);
+      if (nextY > 160) {
+        setLedgerTableScrollY(nextY);
+      }
+    };
+    measure();
+    const rafId = window.requestAnimationFrame(measure);
+    const timer = window.setTimeout(measure, 120);
+    let ro;
+    if (typeof ResizeObserver !== "undefined" && ledgerWrapRef.current) {
+      ro = new ResizeObserver(measure);
+      ro.observe(ledgerWrapRef.current);
+    }
+    window.addEventListener("resize", measure);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(timer);
+      ro?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [activeTab]);
 
   const groupModal = useModal();
   const ledgerModal = useModal();
@@ -82,7 +119,7 @@ const AccGroup = () => {
     setEditGroup(null);
     groupForm.resetFields();
     groupForm.setFieldsValue({ parent_id: parentId || undefined, nature: parentNature });
-    groupModal.open();
+    groupModal.openModal();
   };
 
   const openEditGroup = (node) => {
@@ -92,7 +129,7 @@ const AccGroup = () => {
       parent_id: node.parent_id || undefined,
       nature: node.nature,
     });
-    groupModal.open();
+    groupModal.openModal();
   };
 
   const handleSaveGroup = () => {
@@ -107,7 +144,7 @@ const AccGroup = () => {
         {
           onSuccess: () => {
             toastSuccess(editGroup ? "Group updated" : "Group created");
-            groupModal.close();
+            groupModal.closeModal();
             refetchGroups();
           },
           onError: (err) => toastError(err?.response?.data?.error || err?.message || "Failed to save group"),
@@ -120,7 +157,7 @@ const AccGroup = () => {
     setEditLedger(null);
     ledgerForm.resetFields();
     ledgerForm.setFieldsValue({ opening_type: "dr", opening_amount: 0 });
-    ledgerModal.open();
+    ledgerModal.openModal();
   };
 
   const openEditLedger = (row) => {
@@ -143,7 +180,7 @@ const AccGroup = () => {
       bank_ifsc: row.bank_ifsc || "",
       bank_branch: row.bank_branch || "",
     });
-    ledgerModal.open();
+    ledgerModal.openModal();
   };
 
   const handleSaveLedger = () => {
@@ -171,7 +208,7 @@ const AccGroup = () => {
         {
           onSuccess: () => {
             toastSuccess(editLedger ? "Ledger updated" : "Ledger created");
-            ledgerModal.close();
+            ledgerModal.closeModal();
             refetchLedgers();
           },
           onError: (err) => toastError(err?.response?.data?.error || err?.message || "Failed to save ledger"),
@@ -187,7 +224,7 @@ const AccGroup = () => {
       deleteGroup(row.id, {
         onSuccess: () => {
           toastSuccess("Group deleted");
-          deleteModal.close();
+          deleteModal.closeModal();
           refetchGroups();
         },
         onError: (err) => toastError(err?.response?.data?.error || "Cannot delete group"),
@@ -196,7 +233,7 @@ const AccGroup = () => {
       deleteLedger(row.id, {
         onSuccess: () => {
           toastSuccess("Ledger deleted");
-          deleteModal.close();
+          deleteModal.closeModal();
           refetchLedgers();
         },
         onError: (err) => toastError(err?.response?.data?.error || "Cannot delete ledger"),
@@ -204,42 +241,81 @@ const AccGroup = () => {
     }
   };
 
+  const toggleGroupExpand = (key) => {
+    setExpandedGroupKeys((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
+  };
+
+  const allExpandableGroupKeys = useMemo(() => {
+    const keys = [];
+    const walk = (nodes = []) => {
+      for (const n of nodes) {
+        if (Array.isArray(n.children) && n.children.length > 0) {
+          keys.push(String(n.id));
+          walk(n.children);
+        }
+      }
+    };
+    walk(treeGroups);
+    return keys;
+  }, [treeGroups]);
+
   const mapTreeNodes = (nodes = []) =>
-    nodes.map((node) => ({
-      key: String(node.id),
-      title: (
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "2px 0" }}>
-          <Space size={8}>
-            <span style={{ fontWeight: node.is_system ? 600 : 500 }}>{node.name}</span>
-            <Tag color={NATURE_COLORS[node.nature] || "default"} style={{ margin: 0 }}>{node.nature}</Tag>
-            {Number(node.is_system) === 1 ? (
-              <Tag icon={<Lock size={11} />} style={{ margin: 0 }}>System</Tag>
+    nodes.map((node) => {
+      const hasChildren = Array.isArray(node.children) && node.children.length > 0;
+      const nodeKey = String(node.id);
+      return {
+        key: nodeKey,
+        title: (
+          <div
+            onClick={() => {
+              if (hasChildren) toggleGroupExpand(nodeKey);
+            }}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              padding: "2px 0",
+              cursor: hasChildren ? "pointer" : "default",
+            }}
+          >
+            <Space size={8}>
+              <span style={{ fontWeight: node.is_system || hasChildren ? 600 : 500 }}>{node.name}</span>
+              <Tag color={NATURE_COLORS[node.nature] || "default"} style={{ margin: 0 }}>{node.nature}</Tag>
+              {hasChildren ? (
+                <Tag color="cyan" style={{ margin: 0 }}>{node.children.length} Sub</Tag>
+              ) : null}
+              {Number(node.is_system) === 1 ? (
+                <Tag icon={<Lock size={11} />} style={{ margin: 0 }}>System</Tag>
+              ) : null}
+            </Space>
+            {canWriteLedgers ? (
+            <Space size={4} onClick={(e) => e.stopPropagation()}>
+              <Button size="small" type="text" icon={<Plus size={13} />} onClick={() => openAddGroup(node.id, node.nature)}>
+                Sub
+              </Button>
+              <Button size="small" type="text" icon={<Pencil size={13} />} onClick={() => openEditGroup(node)} />
+              {Number(node.is_system) !== 1 ? (
+                <Button
+                  size="small"
+                  type="text"
+                  danger
+                  icon={<Trash2 size={13} />}
+                  onClick={() => {
+                    setDeleteTarget({ kind: "group", row: node });
+                    deleteModal.openModal();
+                  }}
+                />
+              ) : null}
+            </Space>
             ) : null}
-          </Space>
-          {canWriteLedgers ? (
-          <Space size={4} onClick={(e) => e.stopPropagation()}>
-            <Button size="small" type="text" icon={<Plus size={13} />} onClick={() => openAddGroup(node.id, node.nature)}>
-              Sub
-            </Button>
-            <Button size="small" type="text" icon={<Pencil size={13} />} onClick={() => openEditGroup(node)} />
-            {Number(node.is_system) !== 1 ? (
-              <Button
-                size="small"
-                type="text"
-                danger
-                icon={<Trash2 size={13} />}
-                onClick={() => {
-                  setDeleteTarget({ kind: "group", row: node });
-                  deleteModal.open();
-                }}
-              />
-            ) : null}
-          </Space>
-          ) : null}
-        </div>
-      ),
-      children: Array.isArray(node.children) && node.children.length ? mapTreeNodes(node.children) : undefined,
-    }));
+          </div>
+        ),
+        children: hasChildren ? mapTreeNodes(node.children) : undefined,
+      };
+    });
 
   const antTreeData = mapTreeNodes(treeGroups);
 
@@ -284,8 +360,9 @@ const AccGroup = () => {
   ];
 
   return (
-    <div style={{ padding: 16 }}>
+    <div className={styles.root}>
       <Tabs
+        className={styles.tabs}
         activeKey={activeTab}
         onChange={setActiveTab}
         items={[
@@ -298,10 +375,21 @@ const AccGroup = () => {
               </Space>
             ),
             children: (
-              <div style={{ background: "#fff", padding: 16, borderRadius: 10, border: "1px solid #e5e7eb" }}>
+              <div style={{ height: "100%", overflowY: "auto", background: "#fff", padding: 16, borderRadius: 10, border: "1px solid #e5e7eb", boxSizing: "border-box" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
                   <span style={{ fontWeight: 600, fontSize: 15 }}>Chart of Accounts — Groups ({flatGroups.length})</span>
                   <Space>
+                    {allExpandableGroupKeys.length > 0 ? (
+                      <Button
+                        onClick={() =>
+                          setExpandedGroupKeys(
+                            expandedGroupKeys.length >= allExpandableGroupKeys.length ? [] : allExpandableGroupKeys
+                          )
+                        }
+                      >
+                        {expandedGroupKeys.length >= allExpandableGroupKeys.length ? "Collapse All" : "Expand All"}
+                      </Button>
+                    ) : null}
                     <Button icon={<ReloadOutlined />} onClick={() => refetchGroups()} loading={groupsLoading}>
                       Refresh
                     </Button>
@@ -312,7 +400,14 @@ const AccGroup = () => {
                     ) : null}
                   </Space>
                 </div>
-                <Tree showLine defaultExpandAll selectable={false} treeData={antTreeData} blockNode />
+                <Tree
+                  showLine
+                  selectable={false}
+                  treeData={antTreeData}
+                  expandedKeys={expandedGroupKeys}
+                  onExpand={setExpandedGroupKeys}
+                  blockNode
+                />
               </div>
             ),
           },
@@ -325,26 +420,30 @@ const AccGroup = () => {
               </Space>
             ),
             children: (
-              <MasterListTable
-                title="Ledger Master"
-                dataSource={filteredLedgers}
-                columns={ledgerColumns}
-                loading={ledgersLoading}
-                rowKey="id"
-                searchValue={search}
-                onSearchChange={setSearch}
-                searchPlaceholder="Search ledger, code, or group..."
-                onAdd={canWriteLedgers ? openAddLedger : undefined}
-                addButtonText="Add Ledger"
-                onEdit={canWriteLedgers ? openEditLedger : undefined}
-                onDelete={canWriteLedgers ? (row) => {
-                  setDeleteTarget({ kind: "ledger", row });
-                  deleteModal.open();
-                } : undefined}
-                extraHeaderActions={
-                  <Button icon={<ReloadOutlined />} onClick={() => refetchLedgers()} loading={ledgersLoading} />
-                }
-              />
+              <div ref={ledgerWrapRef} className={styles.ledgersWrap}>
+                <MasterListTable
+                  key={activeTab === "ledgers" ? "ledgers-active" : "ledgers-idle"}
+                  title="Ledger Master"
+                  tableScrollY={ledgerTableScrollY}
+                  dataSource={filteredLedgers}
+                  columns={ledgerColumns}
+                  loading={ledgersLoading}
+                  rowKey="id"
+                  searchValue={search}
+                  onSearchChange={setSearch}
+                  searchPlaceholder="Search ledger, code, or group..."
+                  onAdd={canWriteLedgers ? openAddLedger : undefined}
+                  addButtonText="Add Ledger"
+                  onEdit={canWriteLedgers ? openEditLedger : undefined}
+                  onDelete={canWriteLedgers ? (row) => {
+                    setDeleteTarget({ kind: "ledger", row });
+                    deleteModal.openModal();
+                  } : undefined}
+                  extraHeaderActions={
+                    <Button icon={<ReloadOutlined />} onClick={() => refetchLedgers()} loading={ledgersLoading} />
+                  }
+                />
+              </div>
             ),
           },
         ]}
@@ -352,8 +451,8 @@ const AccGroup = () => {
 
       <BaseModal
         title={editGroup ? "Edit Account Group" : "Add Account Group"}
-        isOpen={groupModal.isOpen}
-        onClose={groupModal.close}
+        isOpen={groupModal.open}
+        onClose={groupModal.closeModal}
         onSave={handleSaveGroup}
         loading={savingGroup}
         width={480}
@@ -387,8 +486,8 @@ const AccGroup = () => {
 
       <BaseModal
         title={editLedger ? "Edit Ledger" : "Add Ledger"}
-        isOpen={ledgerModal.isOpen}
-        onClose={ledgerModal.close}
+        isOpen={ledgerModal.open}
+        onClose={ledgerModal.closeModal}
         onSave={handleSaveLedger}
         loading={savingLedger}
         width={500}
@@ -408,74 +507,94 @@ const AccGroup = () => {
                 showSearch
               />
             </Form.Item>
-            <Space style={{ width: "100%" }} align="baseline">
-              <Form.Item name="opening_amount" label="FY Opening Balance" style={{ width: 260 }}>
-                <InputNumber min={0} precision={2} style={{ width: "100%" }} placeholder="0.00" />
-              </Form.Item>
-              <Form.Item name="opening_type" label="Dr / Cr" style={{ width: 120 }}>
-                <Select
-                  options={[
-                    { value: "dr", label: "Dr (Debit)" },
-                    { value: "cr", label: "Cr (Credit)" },
-                  ]}
-                />
-              </Form.Item>
-            </Space>
-            <Space style={{ width: "100%" }} align="baseline">
-              <Form.Item name="credit_limit" label="Credit Limit" style={{ width: 220 }}>
-                <InputNumber min={0} precision={2} style={{ width: "100%" }} placeholder="0.00" />
-              </Form.Item>
-              <Form.Item name="credit_days" label="Credit Days" style={{ width: 160 }}>
-                <InputNumber min={0} max={365} precision={0} style={{ width: "100%" }} placeholder="0" />
-              </Form.Item>
-            </Space>
-            <Space style={{ width: "100%" }} align="baseline">
-              <Form.Item name="gstin" label="GSTIN (15 chars)" style={{ width: 220 }}>
-                <Input placeholder="27ABCDE1234F1Z5" maxLength={15} />
-              </Form.Item>
-              <Form.Item name="state_code" label="State Code" style={{ width: 160 }}>
-                <Input placeholder="27" maxLength={2} />
-              </Form.Item>
-            </Space>
-            <Form.Item name="maintain_bill_by_bill" valuePropName="checked" style={{ marginBottom: 8 }}>
+            <Row gutter={12}>
+              <Col span={16}>
+                <Form.Item name="opening_amount" label="FY Opening Balance">
+                  <InputNumber min={0} precision={2} style={{ width: "100%" }} placeholder="0.00" />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item name="opening_type" label="Dr / Cr">
+                  <Select
+                    style={{ width: "100%" }}
+                    options={[
+                      { value: "dr", label: "Dr (Debit)" },
+                      { value: "cr", label: "Cr (Credit)" },
+                    ]}
+                  />
+                </Form.Item>
+              </Col>
+            </Row>
+            <Row gutter={12}>
+              <Col span={14}>
+                <Form.Item name="credit_limit" label="Credit Limit">
+                  <InputNumber min={0} precision={2} style={{ width: "100%" }} placeholder="0.00" />
+                </Form.Item>
+              </Col>
+              <Col span={10}>
+                <Form.Item name="credit_days" label="Credit Days">
+                  <InputNumber min={0} max={365} precision={0} style={{ width: "100%" }} placeholder="0" />
+                </Form.Item>
+              </Col>
+            </Row>
+            <Row gutter={12}>
+              <Col span={14}>
+                <Form.Item name="gstin" label="GSTIN (15 chars)">
+                  <Input placeholder="27ABCDE1234F1Z5" maxLength={15} />
+                </Form.Item>
+              </Col>
+              <Col span={10}>
+                <Form.Item name="state_code" label="State Code">
+                  <Input placeholder="27" maxLength={2} />
+                </Form.Item>
+              </Col>
+            </Row>
+            <Form.Item name="maintain_bill_by_bill" valuePropName="checked" style={{ marginBottom: 10 }}>
               <Checkbox>Maintain balances bill-by-bill</Checkbox>
             </Form.Item>
-            <Space style={{ width: "100%" }} align="baseline">
-              <Form.Item name="bank_name" label="Bank Name" style={{ width: 190 }}>
-                <Input placeholder="Optional bank name" />
-              </Form.Item>
-              <Form.Item name="bank_account_no" label="Bank Account No" style={{ width: 190 }}>
-                <Input placeholder="Optional A/C no" />
-              </Form.Item>
-            </Space>
-            <Space style={{ width: "100%" }} align="baseline">
-              <Form.Item
-                name="bank_ifsc"
-                label="IFSC (11 chars)"
-                style={{ width: 190 }}
-                rules={[
-                  {
-                    validator: (_, val) => {
-                      const s = (val || "").trim();
-                      if (!s || s.length === 11) return Promise.resolve();
-                      return Promise.reject(new Error("IFSC must be 11 characters"));
+            <Row gutter={12}>
+              <Col span={12}>
+                <Form.Item name="bank_name" label="Bank Name">
+                  <Input placeholder="Optional bank name" />
+                </Form.Item>
+              </Col>
+              <Col span={12}>
+                <Form.Item name="bank_account_no" label="Bank Account No">
+                  <Input placeholder="Optional A/C no" />
+                </Form.Item>
+              </Col>
+            </Row>
+            <Row gutter={12}>
+              <Col span={12}>
+                <Form.Item
+                  name="bank_ifsc"
+                  label="IFSC (11 chars)"
+                  rules={[
+                    {
+                      validator: (_, val) => {
+                        const s = (val || "").trim();
+                        if (!s || s.length === 11) return Promise.resolve();
+                        return Promise.reject(new Error("IFSC must be 11 characters"));
+                      },
                     },
-                  },
-                ]}
-              >
-                <Input placeholder="e.g. HDFC0001234" maxLength={11} />
-              </Form.Item>
-              <Form.Item name="bank_branch" label="Bank Branch" style={{ width: 190 }}>
-                <Input placeholder="Optional branch" />
-              </Form.Item>
-            </Space>
+                  ]}
+                >
+                  <Input placeholder="e.g. HDFC0001234" maxLength={11} />
+                </Form.Item>
+              </Col>
+              <Col span={12}>
+                <Form.Item name="bank_branch" label="Bank Branch">
+                  <Input placeholder="Optional branch" />
+                </Form.Item>
+              </Col>
+            </Row>
           </Form>
         }
       />
 
       <ConfirmDeleteModal
-        isOpen={deleteModal.isOpen}
-        onClose={deleteModal.close}
+        isOpen={deleteModal.open}
+        onClose={deleteModal.closeModal}
         onConfirm={handleConfirmDelete}
         loading={deletingGroup || deletingLedger}
         itemName={deleteTarget?.row?.name || ""}

@@ -15,18 +15,15 @@ const DEFAULT_CURRENCIES = [
 ];
 
 async function seedDefaultCurrencies(companyId, qFn = queryAsync) {
-  const existing = await qFn(`SELECT code FROM acc_currency WHERE company = ? AND is_deleted = 0`, [Number(companyId)]);
-  const have = new Set(existing.map((r) => String(r.code).toUpperCase()));
-  const hasBase = existing.length > 0;
+  const existingAny = await qFn(`SELECT id FROM acc_currency WHERE company = ? LIMIT 1`, [Number(companyId)]);
+  if (existingAny.length > 0) return;
   for (const c of DEFAULT_CURRENCIES) {
-    if (!have.has(c.code)) {
-      await qFn(
-        `INSERT INTO acc_currency (company, code, name, is_base, is_active, is_deleted)
-         VALUES (?, ?, ?, ?, 1, 0)
-         ON DUPLICATE KEY UPDATE is_deleted = 0`,
-        [Number(companyId), c.code, c.name, hasBase ? 0 : c.is_base]
-      );
-    }
+    await qFn(
+      `INSERT INTO acc_currency (company, code, name, is_base, is_active, is_deleted)
+       VALUES (?, ?, ?, ?, 1, 0)
+       ON DUPLICATE KEY UPDATE is_deleted = 0`,
+      [Number(companyId), c.code, c.name, c.is_base]
+    );
   }
 }
 
@@ -41,7 +38,7 @@ async function listCurrencies(companyId) {
   );
 }
 
-async function saveCurrency(companyId, { code, name, is_base = false }) {
+async function saveCurrency(companyId, { id = null, code, name, is_base = false }) {
   const cleanCode = String(code || "").trim().toUpperCase().slice(0, 10);
   const cleanName = String(name || cleanCode).trim().slice(0, 60);
   if (!cleanCode) throw Object.assign(new Error("Currency code is required"), { statusCode: 400 });
@@ -49,6 +46,24 @@ async function saveCurrency(companyId, { code, name, is_base = false }) {
   return helper.runInTransaction(async (q) => {
     if (is_base) {
       await q(`UPDATE acc_currency SET is_base = 0 WHERE company = ?`, [Number(companyId)]);
+    }
+    if (id && Number(id) > 0) {
+      const [existing] = await q(
+        `SELECT id, is_base FROM acc_currency WHERE id = ? AND company = ? AND is_deleted = 0 LIMIT 1`,
+        [Number(id), Number(companyId)]
+      );
+      if (!existing) throw Object.assign(new Error("Currency not found"), { statusCode: 404 });
+      if (Number(existing.is_base) === 1 && !is_base) {
+        throw Object.assign(
+          new Error("At least one Base Currency is required. To change Base Currency, edit another currency and check Base Currency."),
+          { statusCode: 400 }
+        );
+      }
+      await q(
+        `UPDATE acc_currency SET code = ?, name = ?, is_base = ?, is_active = 1 WHERE id = ? AND company = ?`,
+        [cleanCode, cleanName, is_base ? 1 : 0, Number(id), Number(companyId)]
+      );
+      return q(`SELECT id, company, code, name, is_base, is_active FROM acc_currency WHERE id = ? LIMIT 1`, [Number(id)]);
     }
     await q(
       `INSERT INTO acc_currency (company, code, name, is_base, is_active, is_deleted)
@@ -58,6 +73,22 @@ async function saveCurrency(companyId, { code, name, is_base = false }) {
     );
     return q(`SELECT id, company, code, name, is_base, is_active FROM acc_currency WHERE company = ? AND code = ? LIMIT 1`, [Number(companyId), cleanCode]);
   });
+}
+
+async function deleteCurrency(companyId, id) {
+  const [row] = await queryAsync(
+    `SELECT id, code, is_base FROM acc_currency WHERE id = ? AND company = ? AND is_deleted = 0 LIMIT 1`,
+    [Number(id), Number(companyId)]
+  );
+  if (!row) throw Object.assign(new Error("Currency not found"), { statusCode: 404 });
+  if (Number(row.is_base) === 1) {
+    throw Object.assign(new Error("Cannot delete active Base Currency. Set another currency as Base first."), { statusCode: 400 });
+  }
+  await queryAsync(
+    `UPDATE acc_currency SET is_deleted = 1, is_active = 0 WHERE id = ? AND company = ?`,
+    [Number(id), Number(companyId)]
+  );
+  return { id: row.id, code: row.code, deleted: true };
 }
 
 async function listRates(companyId, code = null) {
@@ -238,6 +269,7 @@ module.exports = {
   seedDefaultCurrencies,
   listCurrencies,
   saveCurrency,
+  deleteCurrency,
   listRates,
   saveRate,
   lookupRate,

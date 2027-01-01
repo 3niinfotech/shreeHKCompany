@@ -1128,6 +1128,18 @@ accountingReportRouter.post("/accounting/currency", authenticateToken, express.j
   }
 });
 
+accountingReportRouter.delete("/accounting/currency/:id", authenticateToken, async (req, res) => {
+  if (!isSuperAdminRoll(req.user?.roll)) return res.status(403).json({ error: "Admin permission required" });
+  const ctx = buildUserContext(req);
+  if (!ctx.companyId || ctx.companyId <= 0) return res.status(403).json({ error: "Valid tenant company context is required" });
+  try {
+    const data = await currencyService.deleteCurrency(ctx.companyId, req.params.id);
+    res.json({ status: true, Data: data });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ error: err.message });
+  }
+});
+
 accountingReportRouter.get("/accounting/currency/rates", authenticateToken, requireAccountingPerm("reports", "view"), async (req, res) => {
   const ctx = buildUserContext(req);
   if (!ctx.companyId || ctx.companyId <= 0) return res.status(403).json({ error: "Valid tenant company context is required" });

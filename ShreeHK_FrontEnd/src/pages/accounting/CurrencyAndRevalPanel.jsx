@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Alert, Button, Card, Checkbox, DatePicker, Input, InputNumber, Popconfirm, Select, Space, Table, Tag, Tooltip } from "antd";
+import { Pencil, Trash2 } from "lucide-react";
 import dayjs from "dayjs";
 import { api } from "../../api/client/axiosInstance";
 import { ENDPOINTS } from "../../api/endpoints";
@@ -10,7 +11,11 @@ const fmt = (v) => Number(v || 0).toFixed(2);
 
 const CurrencyAndRevalPanel = () => {
   const authUser = useAuthUser();
-  const isAdmin = Boolean(authUser?.isSuperAdmin);
+  const isAdmin = Boolean(
+    authUser?.isSuperAdmin ||
+      authUser?.role === "super_admin" ||
+      Number(authUser?.roll) === 1
+  );
   const perms = authUser?.permissions || [];
   const canWrite = isAdmin || perms.includes("all") || perms.includes("accounting.vouchers_write");
   const [savingRate, setSavingRate] = useState(false);
@@ -19,7 +24,8 @@ const CurrencyAndRevalPanel = () => {
   const [rates, setRates] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  // Add Currency
+  // Add / Edit Currency
+  const [editingCurrencyId, setEditingCurrencyId] = useState(null);
   const [currCode, setCurrCode] = useState("");
   const [currName, setCurrName] = useState("");
   const [currIsBase, setCurrIsBase] = useState(false);
@@ -48,8 +54,14 @@ const CurrencyAndRevalPanel = () => {
       setCurrencies(cList);
       setRates(rRes?.data?.Data || []);
       const nonBase = cList.filter((c) => !c.is_base);
-      if (!rateCode && nonBase.length) setRateCode(nonBase[0].code);
-      if (!revalCurr && nonBase.length) setRevalCurr(nonBase[0].code);
+      const nonBaseCodes = new Set(nonBase.map((c) => c.code));
+      if (nonBase.length) {
+        if (!rateCode || !nonBaseCodes.has(rateCode)) setRateCode(nonBase[0].code);
+        if (!revalCurr || !nonBaseCodes.has(revalCurr)) setRevalCurr(nonBase[0].code);
+      } else {
+        setRateCode(undefined);
+        setRevalCurr(undefined);
+      }
     } catch (err) {
       toastError(err?.response?.data?.error || "Failed to load currency data");
     } finally {
@@ -63,20 +75,50 @@ const CurrencyAndRevalPanel = () => {
   }, []);
 
   const handleSaveCurrency = async () => {
-    if (!currCode.trim()) return;
+    if (!currCode.trim()) {
+      toastError("Currency code is required");
+      return;
+    }
     try {
       await api.post(ENDPOINTS.accountingReport.currency, {
+        ...(editingCurrencyId ? { id: editingCurrencyId } : {}),
         code: currCode.trim().toUpperCase(),
         name: currName.trim() || currCode.trim().toUpperCase(),
         is_base: currIsBase,
       });
-      toastSuccess("Currency saved");
+      toastSuccess(editingCurrencyId ? "Currency updated" : "Currency saved");
+      setEditingCurrencyId(null);
       setCurrCode("");
       setCurrName("");
       setCurrIsBase(false);
       loadAll();
     } catch (err) {
       toastError(err?.response?.data?.error || "Failed to save currency");
+    }
+  };
+
+  const handleEditCurrency = (row) => {
+    setEditingCurrencyId(row.id);
+    setCurrCode(row.code || "");
+    setCurrName(row.name || "");
+    setCurrIsBase(Number(row.is_base) === 1 || row.is_base === true);
+  };
+
+  const handleCancelEditCurrency = () => {
+    setEditingCurrencyId(null);
+    setCurrCode("");
+    setCurrName("");
+    setCurrIsBase(false);
+  };
+
+  const handleDeleteCurrency = async (row) => {
+    try {
+      await api.delete(`${ENDPOINTS.accountingReport.currency}/${row.id}`);
+      toastSuccess("Currency deleted");
+      if (editingCurrencyId === row.id) handleCancelEditCurrency();
+      loadAll();
+    } catch (err) {
+      toastError(err?.response?.data?.error || "Failed to delete currency");
     }
   };
 
@@ -151,7 +193,12 @@ const CurrencyAndRevalPanel = () => {
             <Input placeholder="Code (e.g. EUR)" value={currCode} onChange={(e) => setCurrCode(e.target.value)} style={{ width: 140 }} />
             <Input placeholder="Name" value={currName} onChange={(e) => setCurrName(e.target.value)} style={{ width: 200 }} />
             <Checkbox checked={currIsBase} onChange={(e) => setCurrIsBase(e.target.checked)}>Base Currency</Checkbox>
-            <Button type="primary" onClick={handleSaveCurrency}>Save Currency</Button>
+            <Button type="primary" onClick={handleSaveCurrency}>
+              {editingCurrencyId ? "Update Currency" : "Save Currency"}
+            </Button>
+            {editingCurrencyId && (
+              <Button onClick={handleCancelEditCurrency}>Cancel</Button>
+            )}
           </Space>
         )}
         <Table
@@ -164,6 +211,34 @@ const CurrencyAndRevalPanel = () => {
             { title: "Code", dataIndex: "code", key: "code", width: 100 },
             { title: "Name", dataIndex: "name", key: "name" },
             { title: "Base", dataIndex: "is_base", key: "is_base", width: 100, render: (v) => (v ? <Tag color="green">BASE</Tag> : "-") },
+            ...(isAdmin
+              ? [
+                  {
+                    title: "Action",
+                    key: "action",
+                    width: 110,
+                    align: "center",
+                    render: (_, row) => (
+                      <Space size={8}>
+                        <Button type="text" size="small" icon={<Pencil size={15} />} onClick={() => handleEditCurrency(row)} />
+                        <Popconfirm
+                          title={`Delete currency ${row.code}?`}
+                          disabled={Boolean(row.is_base)}
+                          onConfirm={() => handleDeleteCurrency(row)}
+                        >
+                          <Button
+                            type="text"
+                            size="small"
+                            danger
+                            disabled={Boolean(row.is_base)}
+                            icon={<Trash2 size={15} />}
+                          />
+                        </Popconfirm>
+                      </Space>
+                    ),
+                  },
+                ]
+              : []),
           ]}
         />
       </Card>

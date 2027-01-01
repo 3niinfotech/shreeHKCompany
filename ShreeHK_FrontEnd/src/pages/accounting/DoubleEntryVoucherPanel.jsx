@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Alert, Button, Checkbox, DatePicker, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Tooltip } from "antd";
+import { Alert, Button, Checkbox, Col, DatePicker, Form, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Table, Tabs, Tag, Tooltip } from "antd";
 import { Copy, Pencil, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
 import dayjs from "dayjs";
 import { useFetchApi, usePostApiRequest } from "../../api/ApiFunction";
@@ -11,6 +11,15 @@ import { toastError, toastSuccess } from "../../utils/toastNotify";
 const { RangePicker } = DatePicker;
 const toCents = (v) => Math.round((Number(v) || 0) * 100);
 const fromCents = (c) => (c / 100).toFixed(2);
+
+const FieldBox = ({ label, children }) => (
+  <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+    <span style={{ fontSize: 11.5, fontWeight: 600, color: "#475569", lineHeight: 1.2 }}>
+      {label}
+    </span>
+    {children}
+  </div>
+);
 
 const VOUCHER_TYPES = ["Journal", "Payment", "Receipt", "Contra", "Credit Note", "Debit Note", "Expense", "Income", "Brokerage", "Sales", "Purchase"];
 const emptyLine = (key) => ({ key, ledger_id: undefined, debit: 0, credit: 0, packet_ref: "", cert_no: "" });
@@ -875,28 +884,50 @@ const DoubleEntryVoucherPanel = ({ initialMode = "Receipt", initialTab = "entry"
             items={VOUCHER_TYPES.map((t) => ({ key: t, label: t }))}
           />
 
-          <Space wrap style={{ marginBottom: 12, width: "100%" }}>
-            <DatePicker value={date} onChange={setDate} format="DD-MM-YYYY" allowClear={false} />
+          <Row gutter={[12, 10]} align="bottom" style={{ marginBottom: 14 }}>
+            <Col xs={12} sm={6} md={4}>
+              <FieldBox label="Voucher Date">
+                <DatePicker style={{ width: "100%" }} value={date} onChange={setDate} format="DD-MM-YYYY" allowClear={false} />
+              </FieldBox>
+            </Col>
             {(entryMode === "Sales" || entryMode === "Purchase") && (
-              <DatePicker placeholder="Due Date (optional)" value={dueDate} onChange={setDueDate} format="DD-MM-YYYY" />
+              <Col xs={12} sm={6} md={4}>
+                <FieldBox label="Due Date (Optional)">
+                  <DatePicker style={{ width: "100%" }} placeholder="Due Date" value={dueDate} onChange={setDueDate} format="DD-MM-YYYY" />
+                </FieldBox>
+              </Col>
             )}
-            <Select
-              placeholder="Currency"
-              style={{ width: 120 }}
-              value={currencyCode}
-              onChange={setCurrencyCode}
-              options={currencies.map((c) => ({ value: c.code, label: c.is_base ? `${c.code} (Base)` : c.code }))}
-            />
+            <Col xs={12} sm={6} md={3}>
+              <FieldBox label="Currency">
+                <Select
+                  placeholder="Currency"
+                  style={{ width: "100%" }}
+                  value={currencyCode}
+                  onChange={setCurrencyCode}
+                  options={currencies.map((c) => ({ value: c.code, label: c.is_base ? `${c.code} (Base)` : c.code }))}
+                />
+              </FieldBox>
+            </Col>
             {isForeignCurrency && (
-              <InputNumber min={0.000001} precision={6} addonBefore="FX Rate" value={fxRate} onChange={(v) => setFxRate(v || 1)} style={{ width: 170 }} />
+              <Col xs={12} sm={6} md={4}>
+                <FieldBox label="FX Rate">
+                  <InputNumber min={0.000001} precision={6} value={fxRate} onChange={(v) => setFxRate(v || 1)} style={{ width: "100%" }} />
+                </FieldBox>
+              </Col>
             )}
-            <Input placeholder="Narration / remarks" value={narration} onChange={(e) => setNarration(e.target.value)} style={{ width: 280 }} />
+            <Col flex="1 1 220px">
+              <FieldBox label="Narration / Remarks">
+                <Input placeholder="Narration / remarks" value={narration} onChange={(e) => setNarration(e.target.value)} style={{ width: "100%" }} />
+              </FieldBox>
+            </Col>
             {canWriteLedgers && (
-              <Button size="small" icon={<Plus size={14} />} onClick={openQuickLedgerModal}>
-                Alt+C: New Ledger
-              </Button>
+              <Col flex="none">
+                <Button icon={<Plus size={14} />} onClick={openQuickLedgerModal}>
+                  Alt+C: New Ledger
+                </Button>
+              </Col>
             )}
-          </Space>
+          </Row>
 
           <div ref={formBodyRef} onKeyDownCapture={handleFormKeyDown}>
           {entryMode === "Journal" ? (
@@ -969,21 +1000,27 @@ const DoubleEntryVoucherPanel = ({ initialMode = "Receipt", initialTab = "entry"
 
           {entryMode === "Receipt" || entryMode === "Payment" ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <Space wrap>
-                <Select
-                  showSearch
-                  optionFilterProp="label"
-                  style={{ width: 320 }}
-                  placeholder={entryMode === "Receipt" ? "Deposit To (Cash/Bank — Dr)" : "Paid From (Cash/Bank — Cr)"}
-                  value={cashBankLedgerId}
-                  options={cashBankOptions}
-                  onChange={setCashBankLedgerId}
-                />
-                {renderCurBal(cashBankLedgerId)}
-                <Button size="small" icon={<Plus size={14} />} onClick={() => setPartyLines((p) => [...p, emptyPartyLine(Date.now())])}>
-                  Add {entryMode === "Receipt" ? "Party" : "Party/Expense"} Line
-                </Button>
-              </Space>
+              <Row gutter={[12, 10]} align="bottom">
+                <Col xs={24} sm={14} md={10}>
+                  <FieldBox label={entryMode === "Receipt" ? "Deposit To (Cash/Bank — Dr)" : "Paid From (Cash/Bank — Cr)"}>
+                    <Select
+                      showSearch
+                      optionFilterProp="label"
+                      style={{ width: "100%" }}
+                      placeholder={entryMode === "Receipt" ? "Select Cash/Bank" : "Select Cash/Bank"}
+                      value={cashBankLedgerId}
+                      options={cashBankOptions}
+                      onChange={setCashBankLedgerId}
+                    />
+                  </FieldBox>
+                  {cashBankLedgerId ? <div style={{ marginTop: 4 }}>{renderCurBal(cashBankLedgerId)}</div> : null}
+                </Col>
+                <Col flex="none">
+                  <Button icon={<Plus size={14} />} onClick={() => setPartyLines((p) => [...p, emptyPartyLine(Date.now())])}>
+                    Add {entryMode === "Receipt" ? "Party" : "Party/Expense"} Line
+                  </Button>
+                </Col>
+              </Row>
               <Table
                 size="small"
                 pagination={false}
@@ -1037,188 +1074,282 @@ const DoubleEntryVoucherPanel = ({ initialMode = "Receipt", initialTab = "entry"
           ) : null}
 
           {entryMode === "Contra" ? (
-            <Space wrap>
-              <Select showSearch optionFilterProp="label" style={{ width: 260 }} placeholder="From Cash/Bank (Cr)" value={cashBankLedgerId} options={cashBankOptions} onChange={setCashBankLedgerId} />
-              {renderCurBal(cashBankLedgerId)}
-              <Select showSearch optionFilterProp="label" style={{ width: 260 }} placeholder="To Cash/Bank (Dr)" value={toCashBankLedgerId} options={cashBankOptions} onChange={setToCashBankLedgerId} />
-              {renderCurBal(toCashBankLedgerId)}
-              <InputNumber min={0} precision={2} style={{ width: 160 }} placeholder="Amount" value={contraAmount} onChange={(v) => setContraAmount(v || 0)} />
-            </Space>
+            <Row gutter={[12, 10]} align="top">
+              <Col xs={24} sm={12} md={9}>
+                <FieldBox label="From Cash/Bank (Cr)">
+                  <Select showSearch optionFilterProp="label" style={{ width: "100%" }} placeholder="Select Source Account" value={cashBankLedgerId} options={cashBankOptions} onChange={setCashBankLedgerId} />
+                </FieldBox>
+                {cashBankLedgerId ? <div style={{ marginTop: 4 }}>{renderCurBal(cashBankLedgerId)}</div> : null}
+              </Col>
+              <Col xs={24} sm={12} md={9}>
+                <FieldBox label="To Cash/Bank (Dr)">
+                  <Select showSearch optionFilterProp="label" style={{ width: "100%" }} placeholder="Select Destination Account" value={toCashBankLedgerId} options={cashBankOptions} onChange={setToCashBankLedgerId} />
+                </FieldBox>
+                {toCashBankLedgerId ? <div style={{ marginTop: 4 }}>{renderCurBal(toCashBankLedgerId)}</div> : null}
+              </Col>
+              <Col xs={24} sm={12} md={6}>
+                <FieldBox label="Amount">
+                  <InputNumber min={0} precision={2} style={{ width: "100%" }} placeholder="0.00" value={contraAmount} onChange={(v) => setContraAmount(v || 0)} />
+                </FieldBox>
+              </Col>
+            </Row>
           ) : null}
 
           {entryMode === "Credit Note" || entryMode === "Debit Note" ? (
-            <Space wrap>
-              <Select
-                showSearch
-                optionFilterProp="label"
-                style={{ width: 240 }}
-                placeholder={entryMode === "Credit Note" ? "Sales Account (Dr)" : "Purchase Account (Cr)"}
-                value={noteReturnLedgerId}
-                options={entryMode === "Credit Note" ? salesOptions : purchaseOptions}
-                onChange={setNoteReturnLedgerId}
-              />
-              {renderCurBal(noteReturnLedgerId)}
-              <Select
-                showSearch
-                optionFilterProp="label"
-                style={{ width: 240 }}
-                placeholder={entryMode === "Credit Note" ? "Party Ledger (Cr)" : "Party Ledger (Dr)"}
-                value={notePartyLedgerId}
-                options={partyOptions}
-                popupMatchSelectWidth={false}
-                onChange={setNotePartyLedgerId}
-              />
-              {renderCurBal(notePartyLedgerId)}
-              <InputNumber min={0} precision={2} style={{ width: 150 }} placeholder="Amount" value={noteAmount} onChange={(v) => setNoteAmount(v || 0)} />
-              <Select
-                allowClear
-                showSearch
-                optionFilterProp="label"
-                style={{ width: 220 }}
-                placeholder="Original Voucher (optional)"
-                value={referenceVoucherId}
-                options={refVoucherOptions}
-                onChange={setReferenceVoucherId}
-              />
-            </Space>
+            <Row gutter={[12, 10]} align="top">
+              <Col xs={24} sm={12} md={7}>
+                <FieldBox label={entryMode === "Credit Note" ? "Sales Account (Dr)" : "Purchase Account (Cr)"}>
+                  <Select
+                    showSearch
+                    optionFilterProp="label"
+                    style={{ width: "100%" }}
+                    placeholder={entryMode === "Credit Note" ? "Select Sales Account" : "Select Purchase Account"}
+                    value={noteReturnLedgerId}
+                    options={entryMode === "Credit Note" ? salesOptions : purchaseOptions}
+                    onChange={setNoteReturnLedgerId}
+                  />
+                </FieldBox>
+                {noteReturnLedgerId ? <div style={{ marginTop: 4 }}>{renderCurBal(noteReturnLedgerId)}</div> : null}
+              </Col>
+              <Col xs={24} sm={12} md={7}>
+                <FieldBox label={entryMode === "Credit Note" ? "Party Ledger (Cr)" : "Party Ledger (Dr)"}>
+                  <Select
+                    showSearch
+                    optionFilterProp="label"
+                    style={{ width: "100%" }}
+                    placeholder="Select Party Ledger"
+                    value={notePartyLedgerId}
+                    options={partyOptions}
+                    popupMatchSelectWidth={false}
+                    onChange={setNotePartyLedgerId}
+                  />
+                </FieldBox>
+                {notePartyLedgerId ? <div style={{ marginTop: 4 }}>{renderCurBal(notePartyLedgerId)}</div> : null}
+              </Col>
+              <Col xs={12} sm={8} md={4}>
+                <FieldBox label="Amount">
+                  <InputNumber min={0} precision={2} style={{ width: "100%" }} placeholder="0.00" value={noteAmount} onChange={(v) => setNoteAmount(v || 0)} />
+                </FieldBox>
+              </Col>
+              <Col xs={12} sm={16} md={6}>
+                <FieldBox label="Original Voucher (Optional)">
+                  <Select
+                    allowClear
+                    showSearch
+                    optionFilterProp="label"
+                    style={{ width: "100%" }}
+                    placeholder="Select Voucher"
+                    value={referenceVoucherId}
+                    options={refVoucherOptions}
+                    onChange={setReferenceVoucherId}
+                  />
+                </FieldBox>
+              </Col>
+            </Row>
           ) : null}
 
           {(entryMode === "Expense" || entryMode === "Income") ? (
-            <Space wrap>
-              <Select
-                showSearch
-                optionFilterProp="label"
-                style={{ width: 260 }}
-                placeholder={entryMode === "Expense" ? "Expense Ledger (Dr)" : "Income Ledger (Cr)"}
-                value={expIncLedgerId}
-                options={entryMode === "Expense" ? purchaseOptions : salesOptions}
-                onChange={setExpIncLedgerId}
-              />
-              {renderCurBal(expIncLedgerId)}
-              <Select
-                showSearch
-                optionFilterProp="label"
-                style={{ width: 240 }}
-                placeholder={entryMode === "Expense" ? "Cash/Bank Account (Cr)" : "Cash/Bank Account (Dr)"}
-                value={cashBankLedgerId}
-                options={cashBankOptions}
-                onChange={setCashBankLedgerId}
-              />
-              {renderCurBal(cashBankLedgerId)}
-              <InputNumber min={0} precision={2} style={{ width: 150 }} placeholder="Amount" value={expIncAmount} onChange={(v) => setExpIncAmount(v || 0)} />
-            </Space>
+            <Row gutter={[12, 10]} align="top">
+              <Col xs={24} sm={12} md={9}>
+                <FieldBox label={entryMode === "Expense" ? "Expense Ledger (Dr)" : "Income Ledger (Cr)"}>
+                  <Select
+                    showSearch
+                    optionFilterProp="label"
+                    style={{ width: "100%" }}
+                    placeholder={entryMode === "Expense" ? "Select Expense Ledger" : "Select Income Ledger"}
+                    value={expIncLedgerId}
+                    options={entryMode === "Expense" ? purchaseOptions : salesOptions}
+                    onChange={setExpIncLedgerId}
+                  />
+                </FieldBox>
+                {expIncLedgerId ? <div style={{ marginTop: 4 }}>{renderCurBal(expIncLedgerId)}</div> : null}
+              </Col>
+              <Col xs={24} sm={12} md={9}>
+                <FieldBox label={entryMode === "Expense" ? "Cash/Bank Account (Cr)" : "Cash/Bank Account (Dr)"}>
+                  <Select
+                    showSearch
+                    optionFilterProp="label"
+                    style={{ width: "100%" }}
+                    placeholder="Select Cash/Bank Account"
+                    value={cashBankLedgerId}
+                    options={cashBankOptions}
+                    onChange={setCashBankLedgerId}
+                  />
+                </FieldBox>
+                {cashBankLedgerId ? <div style={{ marginTop: 4 }}>{renderCurBal(cashBankLedgerId)}</div> : null}
+              </Col>
+              <Col xs={24} sm={12} md={6}>
+                <FieldBox label="Amount">
+                  <InputNumber min={0} precision={2} style={{ width: "100%" }} placeholder="0.00" value={expIncAmount} onChange={(v) => setExpIncAmount(v || 0)} />
+                </FieldBox>
+              </Col>
+            </Row>
           ) : null}
 
           {entryMode === "Brokerage" ? (
-            <Space wrap>
-              <Select
-                showSearch
-                optionFilterProp="label"
-                style={{ width: 220 }}
-                placeholder="Brokerage Expense (Dr)"
-                value={expIncLedgerId}
-                options={purchaseOptions}
-                onChange={setExpIncLedgerId}
-              />
-              <Select
-                showSearch
-                optionFilterProp="label"
-                style={{ width: 220 }}
-                placeholder="Broker Ledger (Cr)"
-                value={notePartyLedgerId}
-                options={partyOptions}
-                popupMatchSelectWidth={false}
-                onChange={setNotePartyLedgerId}
-              />
-              <InputNumber
-                min={0}
-                precision={2}
-                style={{ width: 140 }}
-                placeholder="Deal Amt"
-                value={dealAmount}
-                onChange={(v) => {
-                  const da = Number(v || 0);
-                  setDealAmount(da);
-                  if (da > 0 && brokeragePct > 0) setExpIncAmount(Number(((da * brokeragePct) / 100).toFixed(2)));
-                }}
-              />
-              <InputNumber
-                min={0}
-                max={100}
-                precision={2}
-                style={{ width: 110 }}
-                placeholder="Brk %"
-                value={brokeragePct}
-                onChange={(v) => {
-                  const pct = Number(v || 0);
-                  setBrokeragePct(pct);
-                  if (dealAmount > 0 && pct > 0) setExpIncAmount(Number(((dealAmount * pct) / 100).toFixed(2)));
-                }}
-              />
-              <InputNumber min={0} precision={2} style={{ width: 140 }} placeholder="Brokerage Amt" value={expIncAmount} onChange={(v) => setExpIncAmount(v || 0)} />
-            </Space>
+            <Row gutter={[12, 10]} align="top">
+              <Col xs={24} sm={12} md={6}>
+                <FieldBox label="Brokerage Expense (Dr)">
+                  <Select
+                    showSearch
+                    optionFilterProp="label"
+                    style={{ width: "100%" }}
+                    placeholder="Select Expense Ledger"
+                    value={expIncLedgerId}
+                    options={purchaseOptions}
+                    onChange={setExpIncLedgerId}
+                  />
+                </FieldBox>
+              </Col>
+              <Col xs={24} sm={12} md={6}>
+                <FieldBox label="Broker Ledger (Cr)">
+                  <Select
+                    showSearch
+                    optionFilterProp="label"
+                    style={{ width: "100%" }}
+                    placeholder="Select Broker Ledger"
+                    value={notePartyLedgerId}
+                    options={partyOptions}
+                    popupMatchSelectWidth={false}
+                    onChange={setNotePartyLedgerId}
+                  />
+                </FieldBox>
+              </Col>
+              <Col xs={12} sm={8} md={4}>
+                <FieldBox label="Deal Amount">
+                  <InputNumber
+                    min={0}
+                    precision={2}
+                    style={{ width: "100%" }}
+                    placeholder="0.00"
+                    value={dealAmount}
+                    onChange={(v) => {
+                      const da = Number(v || 0);
+                      setDealAmount(da);
+                      if (da > 0 && brokeragePct > 0) setExpIncAmount(Number(((da * brokeragePct) / 100).toFixed(2)));
+                    }}
+                  />
+                </FieldBox>
+              </Col>
+              <Col xs={12} sm={8} md={4}>
+                <FieldBox label="Brokerage %">
+                  <InputNumber
+                    min={0}
+                    max={100}
+                    precision={2}
+                    style={{ width: "100%" }}
+                    placeholder="0.00"
+                    value={brokeragePct}
+                    onChange={(v) => {
+                      const pct = Number(v || 0);
+                      setBrokeragePct(pct);
+                      if (dealAmount > 0 && pct > 0) setExpIncAmount(Number(((dealAmount * pct) / 100).toFixed(2)));
+                    }}
+                  />
+                </FieldBox>
+              </Col>
+              <Col xs={24} sm={8} md={4}>
+                <FieldBox label="Brokerage Amount">
+                  <InputNumber min={0} precision={2} style={{ width: "100%" }} placeholder="0.00" value={expIncAmount} onChange={(v) => setExpIncAmount(v || 0)} />
+                </FieldBox>
+              </Col>
+            </Row>
           ) : null}
 
           {(entryMode === "Sales" || entryMode === "Purchase") ? (
-            <Space direction="vertical" style={{ width: "100%" }}>
-              <Space wrap>
-                <Select
-                  showSearch
-                  optionFilterProp="label"
-                  style={{ width: 230 }}
-                  placeholder={entryMode === "Sales" ? "Customer (Dr)" : "Supplier (Cr)"}
-                  value={notePartyLedgerId}
-                  options={partyOptions}
-                  popupMatchSelectWidth={false}
-                  onChange={setNotePartyLedgerId}
-                />
-                {renderCurBal(notePartyLedgerId)}
-                <Select
-                  showSearch
-                  optionFilterProp="label"
-                  style={{ width: 220 }}
-                  placeholder={entryMode === "Sales" ? "Sales Ledger (Cr)" : "Purchase Ledger (Dr)"}
-                  value={noteReturnLedgerId}
-                  options={entryMode === "Sales" ? salesOptions : purchaseOptions}
-                  onChange={setNoteReturnLedgerId}
-                />
-                {renderCurBal(noteReturnLedgerId)}
-                <Select
-                  allowClear
-                  showSearch
-                  optionFilterProp="label"
-                  style={{ width: 170 }}
-                  placeholder="HSN (optional)"
-                  value={gstHsnCode}
-                  options={gstHsnList.map((h) => ({ value: h.hsn_code, label: `${h.hsn_code} (${h.default_rate}%)` }))}
-                  onChange={(code) => {
-                    setGstHsnCode(code);
-                    const hit = gstHsnList.find((h) => h.hsn_code === code);
-                    if (hit) setGstRate(Number(hit.default_rate || 0));
-                  }}
-                />
-                <InputNumber min={0} precision={2} addonBefore="Taxable" value={gstTaxable} onChange={(v) => setGstTaxable(v || 0)} style={{ width: 170 }} />
-                <InputNumber min={0} max={100} precision={2} addonBefore="GST %" value={gstRate} onChange={(v) => setGstRate(v || 0)} style={{ width: 130 }} />
-              </Space>
+            <Space direction="vertical" size={10} style={{ width: "100%" }}>
+              <Row gutter={[12, 10]} align="top">
+                <Col xs={24} sm={12} md={6}>
+                  <FieldBox label={entryMode === "Sales" ? "Customer (Dr)" : "Supplier (Cr)"}>
+                    <Select
+                      showSearch
+                      optionFilterProp="label"
+                      style={{ width: "100%" }}
+                      placeholder={entryMode === "Sales" ? "Select Customer" : "Select Supplier"}
+                      value={notePartyLedgerId}
+                      options={partyOptions}
+                      popupMatchSelectWidth={false}
+                      onChange={setNotePartyLedgerId}
+                    />
+                  </FieldBox>
+                  {notePartyLedgerId ? <div style={{ marginTop: 4 }}>{renderCurBal(notePartyLedgerId)}</div> : null}
+                </Col>
+                <Col xs={24} sm={12} md={6}>
+                  <FieldBox label={entryMode === "Sales" ? "Sales Ledger (Cr)" : "Purchase Ledger (Dr)"}>
+                    <Select
+                      showSearch
+                      optionFilterProp="label"
+                      style={{ width: "100%" }}
+                      placeholder={entryMode === "Sales" ? "Select Sales Ledger" : "Select Purchase Ledger"}
+                      value={noteReturnLedgerId}
+                      options={entryMode === "Sales" ? salesOptions : purchaseOptions}
+                      onChange={setNoteReturnLedgerId}
+                    />
+                  </FieldBox>
+                  {noteReturnLedgerId ? <div style={{ marginTop: 4 }}>{renderCurBal(noteReturnLedgerId)}</div> : null}
+                </Col>
+                <Col xs={24} sm={8} md={4}>
+                  <FieldBox label="HSN (Optional)">
+                    <Select
+                      allowClear
+                      showSearch
+                      optionFilterProp="label"
+                      style={{ width: "100%" }}
+                      placeholder="Select HSN"
+                      value={gstHsnCode}
+                      options={gstHsnList.map((h) => ({ value: h.hsn_code, label: `${h.hsn_code} (${h.default_rate}%)` }))}
+                      onChange={(code) => {
+                        setGstHsnCode(code);
+                        const hit = gstHsnList.find((h) => h.hsn_code === code);
+                        if (hit) setGstRate(Number(hit.default_rate || 0));
+                      }}
+                    />
+                  </FieldBox>
+                </Col>
+                <Col xs={12} sm={8} md={4}>
+                  <FieldBox label="Taxable Amount">
+                    <InputNumber min={0} precision={2} value={gstTaxable} onChange={(v) => setGstTaxable(v || 0)} style={{ width: "100%" }} placeholder="0.00" />
+                  </FieldBox>
+                </Col>
+                <Col xs={12} sm={8} md={4}>
+                  <FieldBox label="GST %">
+                    <InputNumber min={0} max={100} precision={2} value={gstRate} onChange={(v) => setGstRate(v || 0)} style={{ width: "100%" }} placeholder="0.00" />
+                  </FieldBox>
+                </Col>
+              </Row>
               {entryMode === "Sales" && (
-                <Space wrap>
-                  <Checkbox checked={isExport} onChange={(e) => setIsExport(e.target.checked)}>Export Invoice</Checkbox>
+                <Row gutter={[12, 10]} align="middle">
+                  <Col flex="none">
+                    <Checkbox checked={isExport} onChange={(e) => setIsExport(e.target.checked)}>Export Invoice</Checkbox>
+                  </Col>
                   {isExport && (
                     <>
-                      <Select
-                        style={{ width: 180 }}
-                        value={exportType}
-                        onChange={setExportType}
-                        options={[
-                          { value: "LUT_ZERO_RATED", label: "LUT (Zero-Rated)" },
-                          { value: "WITH_PAYMENT", label: "With Payment (IGST)" },
-                        ]}
-                      />
-                      <Input placeholder="Shipping Bill No" value={shippingBillNo} onChange={(e) => setShippingBillNo(e.target.value)} style={{ width: 150 }} />
-                      <DatePicker placeholder="SB Date" value={shippingBillDate} onChange={setShippingBillDate} format="YYYY-MM-DD" />
+                      <Col xs={24} sm={8} md={6}>
+                        <FieldBox label="Export Type">
+                          <Select
+                            style={{ width: "100%" }}
+                            value={exportType}
+                            onChange={setExportType}
+                            options={[
+                              { value: "LUT_ZERO_RATED", label: "LUT (Zero-Rated)" },
+                              { value: "WITH_PAYMENT", label: "With Payment (IGST)" },
+                            ]}
+                          />
+                        </FieldBox>
+                      </Col>
+                      <Col xs={12} sm={8} md={5}>
+                        <FieldBox label="Shipping Bill No">
+                          <Input placeholder="Shipping Bill No" value={shippingBillNo} onChange={(e) => setShippingBillNo(e.target.value)} style={{ width: "100%" }} />
+                        </FieldBox>
+                      </Col>
+                      <Col xs={12} sm={8} md={4}>
+                        <FieldBox label="SB Date">
+                          <DatePicker placeholder="SB Date" value={shippingBillDate} onChange={setShippingBillDate} format="YYYY-MM-DD" style={{ width: "100%" }} />
+                        </FieldBox>
+                      </Col>
                     </>
                   )}
-                </Space>
+                </Row>
               )}
               {gstPreview && (
                 <Space wrap>
@@ -1265,52 +1396,74 @@ const DoubleEntryVoucherPanel = ({ initialMode = "Receipt", initialTab = "entry"
           </div>
 
           {["Payment", "Receipt", "Sales", "Purchase"].includes(entryMode) && (
-            <Space wrap style={{ marginTop: 10 }}>
-              <Select
-                allowClear
-                placeholder={entryMode === "Payment" || entryMode === "Receipt" ? "TDS Section (optional)" : "TCS Section (optional)"}
-                style={{ width: 200 }}
-                value={tdsSectionCode}
-                onChange={(val) => {
-                  setTdsSectionCode(val);
-                  const sec = tdsSections.find((s) => s.section_code === val);
-                  if (sec) setTdsRate(Number(sec.rate || 0));
-                  else if (!val) setTdsRate(null);
-                }}
-                options={tdsSections
-                  .filter((s) => s.type === (entryMode === "Payment" || entryMode === "Receipt" ? "TDS" : "TCS"))
-                  .map((s) => ({ value: s.section_code, label: `${s.section_code} (${Number(s.rate || 0)}%)` }))}
-              />
-              <InputNumber
-                min={0}
-                max={100}
-                precision={3}
-                addonBefore={entryMode === "Payment" || entryMode === "Receipt" ? "TDS %" : "TCS %"}
-                placeholder="Rate"
-                value={tdsRate}
-                onChange={(v) => setTdsRate(v)}
-                style={{ width: 145 }}
-              />
-            </Space>
+            <Row gutter={[12, 10]} align="bottom" style={{ marginTop: 12 }}>
+              <Col xs={14} sm={8} md={6}>
+                <FieldBox label={entryMode === "Payment" || entryMode === "Receipt" ? "TDS Section (Optional)" : "TCS Section (Optional)"}>
+                  <Select
+                    allowClear
+                    placeholder="Select Section"
+                    style={{ width: "100%" }}
+                    value={tdsSectionCode}
+                    onChange={(val) => {
+                      setTdsSectionCode(val);
+                      const sec = tdsSections.find((s) => s.section_code === val);
+                      if (sec) setTdsRate(Number(sec.rate || 0));
+                      else if (!val) setTdsRate(null);
+                    }}
+                    options={tdsSections
+                      .filter((s) => s.type === (entryMode === "Payment" || entryMode === "Receipt" ? "TDS" : "TCS"))
+                      .map((s) => ({ value: s.section_code, label: `${s.section_code} (${Number(s.rate || 0)}%)` }))}
+                  />
+                </FieldBox>
+              </Col>
+              <Col xs={10} sm={6} md={4}>
+                <FieldBox label={entryMode === "Payment" || entryMode === "Receipt" ? "TDS %" : "TCS %"}>
+                  <InputNumber
+                    min={0}
+                    max={100}
+                    precision={3}
+                    placeholder="Rate %"
+                    value={tdsRate}
+                    onChange={(v) => setTdsRate(v)}
+                    style={{ width: "100%" }}
+                  />
+                </FieldBox>
+              </Col>
+            </Row>
           )}
 
           {(entryMode === "Receipt" || entryMode === "Payment") && (
-            <Space wrap style={{ marginTop: 10 }}>
-              <Input placeholder="Cheque No (optional)" value={chequeNo} onChange={(e) => setChequeNo(e.target.value)} style={{ width: 170 }} />
-              <DatePicker
-                placeholder="Cheque Date"
-                value={chequeDate}
-                onChange={(d) => {
-                  setChequeDate(d);
-                  if (d && date && d.isAfter(date, "day")) setIsPdc(true);
-                }}
-                format="DD-MM-YYYY"
-              />
-              <DatePicker placeholder="Bank Date" value={bankDate} onChange={setBankDate} format="DD-MM-YYYY" />
-              <Checkbox checked={isPdc} onChange={(e) => setIsPdc(e.target.checked)}>
-                PDC (Post-Dated)
-              </Checkbox>
-            </Space>
+            <Row gutter={[12, 10]} align="bottom" style={{ marginTop: 10 }}>
+              <Col xs={12} sm={7} md={5}>
+                <FieldBox label="Cheque No (Optional)">
+                  <Input placeholder="Cheque No" value={chequeNo} onChange={(e) => setChequeNo(e.target.value)} style={{ width: "100%" }} />
+                </FieldBox>
+              </Col>
+              <Col xs={12} sm={6} md={4}>
+                <FieldBox label="Cheque Date">
+                  <DatePicker
+                    style={{ width: "100%" }}
+                    placeholder="Cheque Date"
+                    value={chequeDate}
+                    onChange={(d) => {
+                      setChequeDate(d);
+                      if (d && date && d.isAfter(date, "day")) setIsPdc(true);
+                    }}
+                    format="DD-MM-YYYY"
+                  />
+                </FieldBox>
+              </Col>
+              <Col xs={12} sm={6} md={4}>
+                <FieldBox label="Bank Date">
+                  <DatePicker style={{ width: "100%" }} placeholder="Bank Date" value={bankDate} onChange={setBankDate} format="DD-MM-YYYY" />
+                </FieldBox>
+              </Col>
+              <Col flex="none" style={{ paddingBottom: 5 }}>
+                <Checkbox checked={isPdc} onChange={(e) => setIsPdc(e.target.checked)}>
+                  PDC (Post-Dated)
+                </Checkbox>
+              </Col>
+            </Row>
           )}
 
           {(entryMode === "Receipt" || entryMode === "Payment") && (openBills.length > 0 || billRefType !== "AGST_REF" || totalPartyPayCents > 0) ? (

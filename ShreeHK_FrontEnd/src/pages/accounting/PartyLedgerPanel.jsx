@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Alert, Button, DatePicker, Select, Space, Table, Tag } from "antd";
+import { Alert, Button, Col, DatePicker, Row, Select, Space, Table, Tag } from "antd";
 import { ReloadOutlined, FileExcelOutlined, FilePdfOutlined } from "@ant-design/icons";
 import { api } from "../../api/client/axiosInstance";
 import { ENDPOINTS } from "../../api/endpoints";
@@ -154,42 +154,61 @@ const PartyLedgerPanel = () => {
 
   return (
     <div>
-      <Space wrap style={{ marginBottom: 12 }}>
-        <Select
-          showSearch
-          optionFilterProp="label"
-          placeholder="Select Party / Ledger"
-          style={{ width: 280 }}
-          value={selectedLedgerId}
-          onChange={setSelectedLedgerId}
-          options={ledgerOptions}
-        />
-        <Select
-          placeholder="Financial Year"
-          style={{ width: 160 }}
-          value={selectedFyId}
-          onChange={setSelectedFyId}
-          options={fyOptions}
-          allowClear
-        />
-        <RangePicker value={dateRange} onChange={setDateRange} format="YYYY-MM-DD" />
-        <Button icon={<ReloadOutlined />} type="primary" onClick={loadReport} loading={loading}>
-          Load
-        </Button>
-        <Button
-          icon={<FileExcelOutlined />}
-          onClick={() => downloadBlob(ENDPOINTS.accountingReport.partyLedgerExcel, buildParams(), "Party_Ledger.xlsx")}
-        >
-          Excel
-        </Button>
-        <Button
-          icon={<FilePdfOutlined />}
-          onClick={() => downloadBlob(ENDPOINTS.accountingReport.partyLedgerPdf, buildParams(), "Party_Ledger.pdf")}
-        >
-          PDF
-        </Button>
-        <TallyPeriodToolbar dateRange={dateRange} onDateRangeChange={setDateRange} onApply={loadReport} />
-      </Space>
+      <Row gutter={[10, 10]} align="bottom" style={{ marginBottom: 12 }}>
+        <Col xs={24} sm={12} md={7}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <span style={{ fontSize: 11.5, fontWeight: 600, color: "#475569", lineHeight: 1.2 }}>Party / Ledger</span>
+            <Select
+              showSearch
+              optionFilterProp="label"
+              placeholder="Select Party / Ledger"
+              style={{ width: "100%" }}
+              value={selectedLedgerId}
+              onChange={setSelectedLedgerId}
+              options={ledgerOptions}
+            />
+          </div>
+        </Col>
+        <Col xs={12} sm={6} md={4}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <span style={{ fontSize: 11.5, fontWeight: 600, color: "#475569", lineHeight: 1.2 }}>Financial Year</span>
+            <Select
+              placeholder="Financial Year"
+              style={{ width: "100%" }}
+              value={selectedFyId}
+              onChange={setSelectedFyId}
+              options={fyOptions}
+              allowClear
+            />
+          </div>
+        </Col>
+        <Col xs={24} sm={10} md={6}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <span style={{ fontSize: 11.5, fontWeight: 600, color: "#475569", lineHeight: 1.2 }}>Period (From — To)</span>
+            <RangePicker style={{ width: "100%" }} value={dateRange} onChange={setDateRange} format="YYYY-MM-DD" />
+          </div>
+        </Col>
+        <Col flex="none">
+          <Space wrap>
+            <Button icon={<ReloadOutlined />} type="primary" onClick={loadReport} loading={loading}>
+              Load
+            </Button>
+            <Button
+              icon={<FileExcelOutlined />}
+              onClick={() => downloadBlob(ENDPOINTS.accountingReport.partyLedgerExcel, buildParams(), "Party_Ledger.xlsx")}
+            >
+              Excel
+            </Button>
+            <Button
+              icon={<FilePdfOutlined />}
+              onClick={() => downloadBlob(ENDPOINTS.accountingReport.partyLedgerPdf, buildParams(), "Party_Ledger.pdf")}
+            >
+              PDF
+            </Button>
+            <TallyPeriodToolbar dateRange={dateRange} onDateRangeChange={setDateRange} onApply={loadReport} />
+          </Space>
+        </Col>
+      </Row>
 
       {report && (
         <Alert

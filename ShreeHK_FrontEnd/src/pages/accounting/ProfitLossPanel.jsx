@@ -193,23 +193,39 @@ const ProfitLossPanel = () => {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ background: "#fff", padding: 14, borderRadius: 10, border: "1px solid #e5e7eb" }}>
-        <Space wrap style={{ width: "100%", justifyContent: "space-between", marginBottom: 12 }}>
-          <Space wrap>
-            <Select style={{ width: 180 }} placeholder="Financial Year" value={selectedFyId} options={fyOptions} onChange={setSelectedFyId} />
-            <RangePicker value={dateRange} onChange={setDateRange} format="DD-MM-YYYY" />
-            <Button type="primary" icon={<ReloadOutlined />} loading={loading} onClick={loadPnL}>
-              Load
-            </Button>
-          </Space>
-          <Space>
-            <Button size="small" onClick={() => setPeriodModalOpen(true)}>F2: Period</Button>
-            <Button size="small" onClick={toggleDetailed}>Alt+F1: {detailed ? "Condensed" : "Detailed"}</Button>
-            <ExportExcelButton onClick={handleExportExcel} disabled={!data} />
-            <Button icon={<FilePdfOutlined />} onClick={handleExportPdf} disabled={!data}>
-              PDF
-            </Button>
-          </Space>
-        </Space>
+        <Row gutter={[10, 10]} align="bottom" justify="space-between" style={{ marginBottom: 12 }}>
+          <Col flex="1 1 420px">
+            <Row gutter={[10, 10]} align="bottom">
+              <Col xs={12} sm={8} md={7}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 600, color: "#475569", lineHeight: 1.2 }}>Financial Year</span>
+                  <Select style={{ width: "100%" }} placeholder="Financial Year" value={selectedFyId} options={fyOptions} onChange={setSelectedFyId} />
+                </div>
+              </Col>
+              <Col xs={24} sm={12} md={11}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 600, color: "#475569", lineHeight: 1.2 }}>Period (From — To)</span>
+                  <RangePicker style={{ width: "100%" }} value={dateRange} onChange={setDateRange} format="DD-MM-YYYY" />
+                </div>
+              </Col>
+              <Col flex="none">
+                <Button type="primary" icon={<ReloadOutlined />} loading={loading} onClick={loadPnL}>
+                  Load
+                </Button>
+              </Col>
+            </Row>
+          </Col>
+          <Col flex="none">
+            <Space wrap>
+              <Button size="small" onClick={() => setPeriodModalOpen(true)}>F2: Period</Button>
+              <Button size="small" onClick={toggleDetailed}>Alt+F1: {detailed ? "Condensed" : "Detailed"}</Button>
+              <ExportExcelButton onClick={handleExportExcel} disabled={!data} />
+              <Button icon={<FilePdfOutlined />} onClick={handleExportPdf} disabled={!data}>
+                PDF
+              </Button>
+            </Space>
+          </Col>
+        </Row>
 
         {s ? (
           <Alert
