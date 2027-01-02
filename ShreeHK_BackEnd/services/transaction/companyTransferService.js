@@ -337,14 +337,22 @@ const companyTransferService = {
         const isFullTransfer = remCarat <= 0.0001;
 
         if (isFullTransfer) {
-          // Fully transferred
+          // Fully transferred (or Out Memo when transfer_mode === 'memo')
           await queryWith(
             q,
-            `UPDATE dai_product
-             SET outward = 'transferred', hold = 0, polish_pcs = 0, polish_carat = 0, onhand_pcs = 0, onhand_carat = 0,
-                 sell_price = ?, sell_amount = ?
-             WHERE id = ?`,
-            [item.price, item.amount, item.product_id]
+            isMemoTransfer
+              ? `UPDATE dai_product
+                 SET outward = 'out_memo', hold = 0, polish_pcs = 0, polish_carat = 0, onhand_pcs = 0, onhand_carat = 0,
+                     memo_pcs = COALESCE(memo_pcs, 0) + ?, memo_carat = COALESCE(memo_carat, 0) + ?,
+                     sell_price = ?, sell_amount = ?
+                 WHERE id = ?`
+              : `UPDATE dai_product
+                 SET outward = 'transferred', hold = 0, polish_pcs = 0, polish_carat = 0, onhand_pcs = 0, onhand_carat = 0,
+                     sell_price = ?, sell_amount = ?
+                 WHERE id = ?`,
+            isMemoTransfer
+              ? [item.pcs, item.carat, item.price, item.amount, item.product_id]
+              : [item.price, item.amount, item.product_id]
           );
         } else {
           // Partial transfer: stone remains active in source inventory with remaining balance
@@ -352,10 +360,17 @@ const companyTransferService = {
           const remAmount = Math.round(remCarat * (Number(stone.price) || 0) * 100) / 100;
           await queryWith(
             q,
-            `UPDATE dai_product
-             SET polish_pcs = ?, polish_carat = ?, onhand_pcs = ?, onhand_carat = ?, amount = ?
-             WHERE id = ?`,
-            [remPcs, remCarat, remPcs, remCarat, remAmount, item.product_id]
+            isMemoTransfer
+              ? `UPDATE dai_product
+                 SET polish_pcs = ?, polish_carat = ?, onhand_pcs = ?, onhand_carat = ?, amount = ?,
+                     memo_pcs = COALESCE(memo_pcs, 0) + ?, memo_carat = COALESCE(memo_carat, 0) + ?
+                 WHERE id = ?`
+              : `UPDATE dai_product
+                 SET polish_pcs = ?, polish_carat = ?, onhand_pcs = ?, onhand_carat = ?, amount = ?
+                 WHERE id = ?`,
+            isMemoTransfer
+              ? [remPcs, remCarat, remPcs, remCarat, remAmount, item.pcs, item.carat, item.product_id]
+              : [remPcs, remCarat, remPcs, remCarat, remAmount, item.product_id]
           );
         }
 
@@ -393,7 +408,7 @@ const companyTransferService = {
            purchase_price, purchase_amount, rap_price, cost, price, amount,
            main_group, sub_group, remark, location, date, company, inward_id, inward, group_type,
            lab, visibility, outward, hold, main_color, category, rapnet_upload, site_upload)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'transfer', ?, ?, 1, '', 0, ?, ?, 1, 1)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, '', 0, ?, ?, 1, 1)
         `;
         const newProductResult = await queryWith(q, newProductSql, [
           stone.mfg_code || "",
@@ -421,6 +436,7 @@ const companyTransferService = {
           transfer_date,
           to_company_id,
           targetInwardId,
+          isMemoTransfer ? "in_memo" : "transfer",
           stone.group_type || "single",
           stone.lab || "",
           stone.main_color || "",
@@ -696,9 +712,11 @@ const companyTransferService = {
             q,
             `UPDATE dai_product
              SET polish_pcs = ?, polish_carat = ?, onhand_pcs = ?, onhand_carat = ?, amount = ?, visibility = 1,
-                 outward = CASE WHEN outward = 'sale' OR outward = 'transferred' THEN '' ELSE outward END
+                 memo_pcs = GREATEST(0, COALESCE(memo_pcs, 0) - ?),
+                 memo_carat = GREATEST(0, COALESCE(memo_carat, 0) - ?),
+                 outward = CASE WHEN outward IN ('sale', 'transferred', 'out_memo') THEN '' ELSE outward END
              WHERE id = ? AND (deleted = 0 OR deleted IS NULL)`,
-            [newPcs, newCarat, newPcs, newCarat, newAmount, item.source_product_id]
+            [newPcs, newCarat, newPcs, newCarat, newAmount, Number(item.pcs || 0), Number(item.carat || 0), item.source_product_id]
           );
 
           // Source history

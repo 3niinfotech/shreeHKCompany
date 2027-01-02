@@ -18,7 +18,18 @@ const metaExec = (sql, values = []) =>
     });
   });
 
+let branchSchemaPromise = null;
+
 const ensureBranchSchema = async () => {
+  if (branchSchemaPromise) return branchSchemaPromise;
+  branchSchemaPromise = runEnsureBranchSchema().catch((err) => {
+    branchSchemaPromise = null;
+    throw err;
+  });
+  return branchSchemaPromise;
+};
+
+const runEnsureBranchSchema = async () => {
   await metaQuery(`
     CREATE TABLE IF NOT EXISTS \`branch\` (
       \`id\` INT NOT NULL AUTO_INCREMENT,

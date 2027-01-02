@@ -357,10 +357,14 @@ const InventoryTableFooterConnected = React.memo(function InventoryTableFooterCo
 
 const getInventoryRowStatus = (record) => {
   const outward = String(record?.outward ?? "").trim().toLowerCase();
+  const inward = String(record?.inward ?? "").trim().toLowerCase();
   const hasMemoQty = Number(record?.memoCarat ?? record?.memo_carat ?? 0) > 0;
 
   if (record?.hold) {
     return { label: "Hold", value: "hold", color: "default" };
+  }
+  if (outward === "out_memo") {
+    return { label: "Out Memo", value: "out_memo", color: "red" };
   }
   if (outward === "memo" || hasMemoQty) {
     return { label: "Memo", value: "memo", color: "red" };
@@ -378,6 +382,9 @@ const getInventoryRowStatus = (record) => {
       color: "purple",
     };
   }
+  if (inward === "in_memo") {
+    return { label: "In Memo", value: "in_memo", color: "blue" };
+  }
   return { label: "Available", value: "available", color: "green" };
 };
 
@@ -394,7 +401,7 @@ const getInventoryRowClass = (record) => {
   if (lab !== "") {
     className = "inventory-row-blue";
   }
-  if (outward === "memo" || outward === "consign" || hasMemoQty) {
+  if (outward === "memo" || outward === "out_memo" || outward === "consign" || hasMemoQty) {
     className = "inventory-row-red";
   }
   if (record?.hold) {

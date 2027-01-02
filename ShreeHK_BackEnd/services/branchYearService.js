@@ -14,8 +14,11 @@ const metaExec = (sql, values = []) =>
  * branch_year: which fiscal years a branch can select.
  * New branches get ONLY the current FY at create time — not every historical year.
  */
+let branchYearSchemaPromise = null;
+
 async function ensureBranchYearSchema() {
-  await metaQuery(`
+  if (branchYearSchemaPromise) return branchYearSchemaPromise;
+  branchYearSchemaPromise = metaQuery(`
     CREATE TABLE IF NOT EXISTS \`branch_year\` (
       \`id\` INT NOT NULL AUTO_INCREMENT,
       \`branch_id\` INT NOT NULL,
@@ -26,7 +29,11 @@ async function ensureBranchYearSchema() {
       KEY \`idx_branch_year_branch\` (\`branch_id\`),
       KEY \`idx_branch_year_year\` (\`year_id\`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-  `);
+  `).catch((err) => {
+    branchYearSchemaPromise = null;
+    throw err;
+  });
+  return branchYearSchemaPromise;
 }
 
 /**
