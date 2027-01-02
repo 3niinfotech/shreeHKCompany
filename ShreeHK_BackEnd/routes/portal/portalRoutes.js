@@ -44,25 +44,27 @@ portalRouter.get("/portal/company-years", authenticateToken, async (req, res) =>
       console.error("ensureCurrentFiscalYear on company-years:", fyErr?.message || fyErr);
     }
 
-    const yearsRaw = await metaQuery(
-      `SELECT id, year, fromDate, toDate, db_name FROM company_year WHERE (deleted = 0 OR deleted IS NULL) ORDER BY id DESC`
-    );
-    const companiesRaw = await metaQuery(
-      `SELECT c.id, c.name, c.shortcutName, c.address, c.number, c.branch_id, c.color_code, c.header_text_color, c.email, c.website, c.rapnet_id,
-              b.name AS branch_name, b.shortcutName AS branch_shortcut, b.address AS branch_address, b.color_code AS branch_color_code
-       FROM company c
-       LEFT JOIN branch b ON b.id = c.branch_id
-       WHERE (c.deleted = 0 OR c.deleted IS NULL)
-       ORDER BY COALESCE(b.name, 'zzz'), c.name ASC`
-    );
-    // Login Branch step: only active branches (HK / Dubai / Surat). Never company rows.
-    const branchesRaw = await metaQuery(
-      `SELECT id, name, shortcutName, address, number, color_code
-       FROM branch
-       WHERE status = 1
-       ORDER BY FIELD(LOWER(name), 'dubai', 'hk', 'surat'), name ASC`
-    );
-    const allowedIds = await getRollCompanyIds(req.user.roll);
+    const [yearsRaw, companiesRaw, branchesRaw, allowedIds] = await Promise.all([
+      metaQuery(
+        `SELECT id, year, fromDate, toDate, db_name FROM company_year WHERE (deleted = 0 OR deleted IS NULL) ORDER BY id DESC`
+      ),
+      metaQuery(
+        `SELECT c.id, c.name, c.shortcutName, c.address, c.number, c.branch_id, c.color_code, c.header_text_color, c.email, c.website, c.rapnet_id,
+                b.name AS branch_name, b.shortcutName AS branch_shortcut, b.address AS branch_address, b.color_code AS branch_color_code
+         FROM company c
+         LEFT JOIN branch b ON b.id = c.branch_id
+         WHERE (c.deleted = 0 OR c.deleted IS NULL)
+         ORDER BY COALESCE(b.name, 'zzz'), c.name ASC`
+      ),
+      // Login Branch step: only active branches (HK / Dubai / Surat). Never company rows.
+      metaQuery(
+        `SELECT id, name, shortcutName, address, number, color_code
+         FROM branch
+         WHERE status = 1
+         ORDER BY FIELD(LOWER(name), 'dubai', 'hk', 'surat'), name ASC`
+      ),
+      getRollCompanyIds(req.user.roll),
+    ]);
     const isAdmin = isSuperAdminRoll(req.user?.roll);
     const sessionCompanyId = Number(buildUserContext(req).companyId) || 0;
 

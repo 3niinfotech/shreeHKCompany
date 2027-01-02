@@ -18,6 +18,7 @@ import { formatDateDisplay } from "../utils/dateDisplayFormat";
 import { useFetchApi } from "../api/ApiFunction";
 import { ENDPOINTS } from "../api/endpoints";
 import useThemeColors from "../hooks/useThemeColors";
+import useAuthStore from "../store/Auth.Store";
 import { SkeletonStatCard } from "../components/common/skeleton";
 import KpiCard from "../components/dashboard/KpiCard";
 import StockValueTrendCard from "../components/dashboard/StockValueTrendCard";
@@ -50,16 +51,24 @@ const Dashboard = () => {
   const navigate = useNavigate();
   const theme = useThemeColors();
   const [trendRange, setTrendRange] = useState("1m");
+  const companyId = useAuthStore((s) => s.companyId);
+  const branchId = useAuthStore((s) => s.branchId);
+  const yearId = useAuthStore((s) => s.yearId);
+  const hasSessionContext = Boolean((Number(companyId) > 0 || Number(branchId) > 0) && Number(yearId) > 0);
 
   const { data: summaryRes, isLoading } = useFetchApi(
     "dashboardSummary",
     ENDPOINTS.dashboard.summary,
-    {}
+    {},
+    "GET",
+    { enabled: hasSessionContext }
   );
   const { data: trendsRes, isLoading: trendsLoading } = useFetchApi(
     "dashboardTrends",
     ENDPOINTS.dashboard.trends,
-    { range: trendRange }
+    { range: trendRange },
+    "GET",
+    { enabled: hasSessionContext }
   );
 
   const summary = summaryRes?.Data;

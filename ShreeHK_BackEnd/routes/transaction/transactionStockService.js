@@ -2324,6 +2324,62 @@ async function inwardMemoToPurchase(post, userContext = {}) {
       .filter((id) => id && !products.map(String).includes(String(id)));
     await q("UPDATE dai_inward SET products=? WHERE id = ?", [remaining.join(","), memoId]);
 
+    // When an inter-company memo is converted to purchase, clear source out_memo & soft-delete outmemo entry
+    if (String(memoData.inward_type || "").toLowerCase() === "inter_memo" && outProducts.length > 0) {
+      const transferRows = await q(
+        `SELECT id, source_outward_id
+         FROM dai_company_transfer
+         WHERE target_inward_id = ? AND (deleted = 0 OR deleted IS NULL)
+         LIMIT 1`,
+        [memoId]
+      );
+      const transfer = transferRows[0] || null;
+      if (transfer) {
+        const ph = outProducts.map(() => "?").join(",");
+        const transferItems = await q(
+          `SELECT source_product_id, pcs, carat
+           FROM dai_company_transfer_item
+           WHERE transfer_id = ? AND target_product_id IN (${ph}) AND (deleted = 0 OR deleted IS NULL)`,
+          [transfer.id, ...outProducts.map(Number)]
+        );
+        const sourceIds = transferItems.map((it) => Number(it.source_product_id)).filter((id) => id > 0);
+        for (const it of transferItems) {
+          if (Number(it.source_product_id) > 0) {
+            await q(
+              `UPDATE dai_product
+               SET memo_pcs = GREATEST(0, COALESCE(memo_pcs, 0) - ?),
+                   memo_carat = GREATEST(0, COALESCE(memo_carat, 0) - ?),
+                   outward = CASE WHEN outward = 'out_memo' AND COALESCE(memo_carat, 0) - ? <= 0.0001 THEN 'transferred' ELSE outward END
+               WHERE id = ?`,
+              [Number(it.pcs || 0), Number(it.carat || 0), Number(it.carat || 0), Number(it.source_product_id)]
+            );
+          }
+        }
+        if (transfer.source_outward_id && sourceIds.length > 0) {
+          const sph = sourceIds.map(() => "?").join(",");
+          await q(
+            `UPDATE dai_outward_item SET deleted = 1
+             WHERE outward_id = ? AND product_id IN (${sph}) AND (deleted = 0 OR deleted IS NULL)`,
+            [transfer.source_outward_id, ...sourceIds]
+          );
+          const leftOutItems = await q(
+            `SELECT COUNT(*) AS cnt FROM dai_outward_item
+             WHERE outward_id = ? AND (deleted = 0 OR deleted IS NULL)`,
+            [transfer.source_outward_id]
+          );
+          if (Number(leftOutItems?.[0]?.cnt || 0) === 0 || remaining.length === 0) {
+            await q(
+              `UPDATE dai_outward SET deleted = 1 WHERE id = ? AND (deleted = 0 OR deleted IS NULL)`,
+              [transfer.source_outward_id]
+            );
+          }
+        }
+      }
+      if (remaining.length === 0) {
+        await q("UPDATE dai_inward SET deleted = 1 WHERE id = ?", [memoId]);
+      }
+    }
+
     // Persist company increment sequence
     await q("UPDATE dai_incrementid SET inward = ?, reference = ? WHERE company = ?", [nextInward, nextRef, companyId]);
 

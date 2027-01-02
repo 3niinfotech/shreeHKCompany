@@ -496,13 +496,13 @@ productRouter.get("/product/inventory", authenticateToken, async (req, res) => {
   } else {
     if (post.memo) {
       outwardScope =
-        " and ( p.outward = 'lab' || p.outward = 'memo' || p.outward ='consign' || p.outward ='' || p.outward IS NULL)";
+        " and ( p.outward = 'lab' || p.outward = 'memo' || p.outward = 'out_memo' || p.outward ='consign' || p.outward ='' || p.outward IS NULL)";
     } else if (post.type) {
       outwardScope =
-        " and ( p.outward = 'lab' || p.outward = 'memo' || p.outward ='consign' || p.outward ='' || p.outward IS NULL)";
+        " and ( p.outward = 'lab' || p.outward = 'memo' || p.outward = 'out_memo' || p.outward ='consign' || p.outward ='' || p.outward IS NULL)";
     } else {
       outwardScope =
-        " and ( p.outward = 'lab' || p.outward = 'memo' || p.outward ='consign' || p.outward ='' || p.outward IS NULL)";
+        " and ( p.outward = 'lab' || p.outward = 'memo' || p.outward = 'out_memo' || p.outward ='consign' || p.outward ='' || p.outward IS NULL)";
     }
     let outword = "";
     if (post.outstock) {

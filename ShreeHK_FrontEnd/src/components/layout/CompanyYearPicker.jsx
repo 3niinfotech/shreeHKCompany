@@ -307,11 +307,12 @@ const CompanyYearPicker = ({ open, onClose, force = false }) => {
     false
   );
 
-  const resolveYearItemForBranch = (item) => {
+  const resolveYearItemForBranch = (item, overrideCompanyId = null) => {
     // Branch→Year: prefer ShreeHK International (or first ShreeHK) so stock/default company is correct
     if (!companiesForBranch.length) return item;
+    const targetCompanyId = overrideCompanyId != null ? overrideCompanyId : primaryCompanyId;
     const preferred =
-      companiesForBranch.find((c) => Number(c.companyId) === Number(primaryCompanyId)) ||
+      companiesForBranch.find((c) => Number(c.companyId) === Number(targetCompanyId)) ||
       companiesForBranch.find((c) => /international/i.test(String(c.companyName || ""))) ||
       companiesForBranch.find((c) => /shree\s*hk/i.test(String(c.companyName || ""))) ||
       companiesForBranch[0];
@@ -325,7 +326,7 @@ const CompanyYearPicker = ({ open, onClose, force = false }) => {
     return match || { ...item, companyId: preferred.companyId };
   };
 
-  const selectContext = async (rawItem) => {
+  const selectContext = async (rawItem, overrideCompanyId = null) => {
     if (!rawItem?.yearId) {
       toastApiError({ response: { data: { message: "Invalid year selection." } } });
       return;
@@ -337,7 +338,7 @@ const CompanyYearPicker = ({ open, onClose, force = false }) => {
       selectedBranch?.branchId != null &&
       rawItem?.yearId != null;
 
-    const item = branchOnly ? rawItem : resolveYearItemForBranch(rawItem);
+    const item = branchOnly ? rawItem : resolveYearItemForBranch(rawItem, overrideCompanyId);
     if (!branchOnly && (!item?.companyId || !item?.yearId)) {
       toastApiError({ response: { data: { message: "Invalid company/year selection." } } });
       return;
@@ -706,7 +707,19 @@ const CompanyYearPicker = ({ open, onClose, force = false }) => {
                   <div className={styles.primaryCompanySelector}>
                     <Radio.Group
                       value={primaryCompanyId}
-                      onChange={(e) => setPrimaryCompanyId(Number(e.target.value))}
+                      disabled={Boolean(selectingKey)}
+                      onChange={(e) => {
+                        const nextCompanyId = Number(e.target.value);
+                        setPrimaryCompanyId(nextCompanyId);
+                        if (activeYearId != null) {
+                          const activeYearItem = yearOptions.find(
+                            (y) => String(y.yearId) === String(activeYearId)
+                          );
+                          if (activeYearItem) {
+                            selectContext(activeYearItem, nextCompanyId);
+                          }
+                        }
+                      }}
                       className={styles.primaryCompanyRadioGroup}
                     >
                       {companiesForBranch.map((c) => (

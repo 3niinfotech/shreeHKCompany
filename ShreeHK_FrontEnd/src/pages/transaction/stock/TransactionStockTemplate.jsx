@@ -177,20 +177,13 @@ const TransactionStockTemplate = ({
           window.location.pathname.includes('/inter-transfer/in-memo'))))
   );
 
-  const isInterTransferInMemo = Boolean(
-    isInterTransfer &&
-    (queryKey === 'INTER_TRANSFER_IN_MEMO' ||
-      title === 'Inter Transfer In Memo' ||
-      (typeof window !== 'undefined' && window.location.pathname.includes('/inter-transfer/in-memo')))
-  );
-
   const [selectedCompany, setSelectedCompany] = useState(() =>
     !isInterTransfer && defaultCompanyId ? Number(defaultCompanyId) : ''
   );
-  const [fromCompany, setFromCompany] = useState('');
-  const [toCompany, setToCompany] = useState(() =>
-    isInterTransferInMemo && defaultCompanyId ? Number(defaultCompanyId) : ''
+  const [fromCompany, setFromCompany] = useState(() =>
+    isInterTransfer && defaultCompanyId ? Number(defaultCompanyId) : ''
   );
+  const [toCompany, setToCompany] = useState('');
   const initializedCompanyRef = useRef(defaultCompanyId || null);
   const [party, setParty] = useState('');
   const [invoice, setInvoice] = useState(() => (searchParams.get('invoice') || '').trim());
@@ -298,13 +291,13 @@ const TransactionStockTemplate = ({
   useEffect(() => {
     if (defaultCompanyId && initializedCompanyRef.current !== defaultCompanyId) {
       initializedCompanyRef.current = defaultCompanyId;
-      if (isInterTransferInMemo) {
-        setToCompany(Number(defaultCompanyId));
-      } else if (!isInterTransfer) {
+      if (isInterTransfer) {
+        setFromCompany(Number(defaultCompanyId));
+      } else {
         setSelectedCompany(Number(defaultCompanyId));
       }
     }
-  }, [defaultCompanyId, isInterTransfer, isInterTransferInMemo]);
+  }, [defaultCompanyId, isInterTransfer]);
 
   const isInward =
     (listEndpoint && String(listEndpoint).includes('/inward/')) ||

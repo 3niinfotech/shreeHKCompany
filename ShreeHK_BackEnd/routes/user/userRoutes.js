@@ -144,51 +144,8 @@ userRouter.post('/user/login', async (req, res) => {
     const loginDate = `${pad(loginAt.getDate())}-${pad(loginAt.getMonth() + 1)}-${loginAt.getFullYear()}`;
     const hours = loginAt.getHours();
     const loginTime = `${pad(hours % 12 || 12)}:${pad(loginAt.getMinutes())} ${hours >= 12 ? "PM" : "AM"}`;
-    try {
-
-      await helper.addNotification({
-        title: "User Login",
-        message: [
-          `User: ${user.first_name || ""} ${user.last_name || ""}`.trim() || `User: ${user.user_name}`,
-          `Username: ${user.user_name}`,
-          `IP: ${getClientIp(req)}`,
-          `Login At: ${loginAt.toISOString()}`,
-        ].join("\n"),
-        datetine: loginAt,
-        user: user.user_id,
-        company: 1,
-      });
-    } catch (notificationError) {
-      // Login should not fail if notification insert fails.
-      console.error("Login notification error:", notificationError);
-    }
-
-    try {
-      const companyId = await resolveUserCompanyId(req, user.roll);
-      await logAudit({
-        actionType: "LOGIN",
-        moduleName: "User Management",
-        recordId: user.user_id,
-        recordReference: user.user_name,
-        userId: user.user_id,
-        userName: user.user_name,
-        userRole: user.role_name || "",
-        userRoleId: user.roll,
-        companyId,
-        newValue: {
-          user_id: user.user_id,
-          user_name: user.user_name,
-          roll: user.roll,
-          loginAt: loginAt.toISOString(),
-          loginDate,
-          loginTime,
-        },
-        ipAddress: getClientIp(req),
-        userAgent: String(req.headers["user-agent"] || "").slice(0, 512),
-      });
-    } catch (auditErr) {
-      console.error("Login audit error:", auditErr);
-    }
+    const clientIp = getClientIp(req);
+    const userAgent = String(req.headers["user-agent"] || "").slice(0, 512);
 
     touchUserPresence(user.user_id);
 
@@ -210,6 +167,53 @@ userRouter.post('/user/login', async (req, res) => {
         permissions
       }
     });
+
+    // Record login notification & audit asynchronously so login response is immediate.
+    void (async () => {
+      try {
+        await helper.addNotification({
+          title: "User Login",
+          message: [
+            `User: ${user.first_name || ""} ${user.last_name || ""}`.trim() || `User: ${user.user_name}`,
+            `Username: ${user.user_name}`,
+            `IP: ${clientIp}`,
+            `Login At: ${loginAt.toISOString()}`,
+          ].join("\n"),
+          datetine: loginAt,
+          user: user.user_id,
+          company: 1,
+        });
+      } catch (notificationError) {
+        console.error("Login notification error:", notificationError);
+      }
+
+      try {
+        const companyId = await resolveUserCompanyId(req, user.roll);
+        await logAudit({
+          actionType: "LOGIN",
+          moduleName: "User Management",
+          recordId: user.user_id,
+          recordReference: user.user_name,
+          userId: user.user_id,
+          userName: user.user_name,
+          userRole: user.role_name || "",
+          userRoleId: user.roll,
+          companyId,
+          newValue: {
+            user_id: user.user_id,
+            user_name: user.user_name,
+            roll: user.roll,
+            loginAt: loginAt.toISOString(),
+            loginDate,
+            loginTime,
+          },
+          ipAddress: clientIp,
+          userAgent,
+        });
+      } catch (auditErr) {
+        console.error("Login audit error:", auditErr);
+      }
+    })();
   } catch (error) {
     console.error('Login error:', error);
     res.status(500).json({ status: false, message: 'Server error.' });
